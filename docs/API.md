@@ -117,6 +117,7 @@ type JobLog = {
 type BinariesDiagnostic = {
   ffmpeg: BinaryInfo
   ffprobe: BinaryInfo
+  piper: BinaryInfo
   h264Encoders: string[]
   hardwareEncoders: {
     libx264: boolean
