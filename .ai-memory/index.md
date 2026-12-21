@@ -1,0 +1,35 @@
+# Mémoire projet — story-creator-dx
+
+## Résumé
+
+Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application local-first de création d'épisodes vidéo 9:16 : IA texte/image/voix, Piper local, ffmpeg, exports TikTok/Shorts/Reels).
+
+## Structure
+
+- `packages/ui` : composants, pages et hooks Dioxus partagés (client).
+- `packages/api` : server functions Dioxus + logique serveur (SQLite, jobs, ffmpeg, providers) — cible du portage.
+- `packages/web` : entrée wasm + serveur Axum.
+- `packages/desktop` : entrée desktop Dioxus (WebView + serveur local, intégrations natives).
+- `packages/mobile` : entrée mobile réservée.
+- `docs/` : documentation adaptée (`ARCHITECTURE.md`, `API.md`, `ROADMAP.md`, guides, licences, sécurité).
+
+## Règles
+
+- Portage du projet Tauri de référence : ne pas réintroduire Tauri/Astro/React/JS.
+- Les appels front → backend passent par `packages/ui/src/api_client/` → server functions `packages/api`.
+- Les APIs natives desktop restent dans `packages/desktop`, jamais dans `ui`/`api` partagés.
+- Le backend est validé aux frontières (voir `docs/SECURITY_AUDIT.md`).
+
+## État
+
+- Scaffold Dioxus 0.7.1 en place ; fonctionnalités métier encore dans le dépôt Tauri de référence.
+- Documentation adaptée le 2026-12-21 ; filenames : `docs/API.md` remplace `docs/IPC.md`.
+
+## Commandes utiles
+
+```bash
+dx serve --desktop --package desktop
+dx serve --web --package web
+cargo check --workspace
+cargo test --workspace
+```

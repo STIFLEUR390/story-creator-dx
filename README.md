@@ -1,75 +1,201 @@
-# Development
+# Story Creator DX
 
-Your new workspace contains a member crate for each of the web, desktop and mobile platforms, a `ui` crate for shared components and a `api` crate for shared backend logic:
+Application **local-first** pour transformer un conte ou un récit en épisodes vidéo courts au format vertical **9:16**, prêts pour TikTok, YouTube Shorts, Instagram Reels et Facebook Reels.
 
-```
-your_project/
-├─ README.md
-├─ Cargo.toml
-└─ packages/
-   ├─ web/
-   │  └─ ... # Web specific UI/logic
-   ├─ desktop/
-   │  └─ ... # Desktop specific UI/logic
-   ├─ mobile/
-   │  └─ ... # Mobile specific UI/logic
-   ├─ api/
-   │  └─ ... # All shared server logic
-   └─  ui/
-      └─ ... # Component shared between multiple platforms
-```
+**Stack cible** : Dioxus 0.7.1 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Piper (TTS local hors ligne).
 
-## Platform crates
+> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `packages/web`, `packages/desktop`, `packages/mobile`, `packages/api`) ; les fonctionnalités et la documentation décrivent la cible du portage. Le code de référence fonctionnel reste dans le dépôt Tauri tant que les crates n'ont pas été portées.
 
-Each platform crate contains the entry point for the platform, and any assets, components and dependencies that are specific to that platform. For example, the desktop crate in the workspace looks something like this:
+Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans le dossier de données applicatif). Aucune installation système de ffmpeg n’est nécessaire pour produire une vidéo dès que les sidecars sont embarqués.
 
-```
-desktop/ # The desktop crate contains all platform specific UI, logic and dependencies for the desktop app
-├─ assets/ # Assets used by the desktop app - Any platform specific assets should go in this folder
-├─ src/
-│  ├─ main.rs # The entrypoint for the desktop app. It also defines the routes for the desktop platform
-│  ├─ views/ # The views each route will render in the desktop version of the app
-│  │  ├─ mod.rs # Defines the module for the views route and re-exports the components for each route
-│  │  ├─ blog.rs # The component that will render at the /blog/:id route
-│  │  ├─ home.rs # The component that will render at the / route
-├─ Cargo.toml # The desktop crate's Cargo.toml - This should include all desktop specific dependencies
-```
+## Fonctionnalités cibles (parité avec story-creator)
 
-When you start developing with the workspace setup each of the platform crates will look almost identical. The UI starts out exactly the same on all platforms. However, as you continue developing your application, this setup makes it easy to let the views for each platform change independently.
+- **Gestion multi-projets** (`/`) : jaquette, plateformes, statut d’avancement, recherche, archivage, duplication, suppression, import de texte (collé ou fichier `.txt`/`.md`), import/export ZIP.
+- **Assistant de création** (`/wizard`) : cadrage (plateforme, format/durée, style, animations, voix locale hors ligne par défaut ou cloud en secours, sous-titres, musique, estimations de coût/temps — 0 € pour le TTS local) → scénario → storyboard → génération voix/images/bande son → rendu, avec confirmation obligatoire avant chaque génération lourde.
+- **Moteur narratif** : bible projet (personnages, lieux, ton, époque, palette, style), découpage LLM en épisodes/scènes/lignes, édition manuelle, storyboard `ceil(durée / 3,6 s)` avec mapping scène → image → durée, prompts cohérents et regénération ciblée.
+- **Production média** : voix off ligne par ligne avec cache/reprise/timings — **TTS local Piper hors ligne** (voix FR téléchargeables à la demande dans Réglages → Voix, vérifiées SHA-256, sans clé API) et fournisseurs cloud en secours —, **lexique de prononciation par projet** (réécritures orthographiques / IPA appliquées au moteur seul, aperçu par ligne, import/export JSON, regénération ciblée), génération d’images par lots de 3 avec cache et retries, bibliothèque locale (favoris, aperçu, remplacement, suppression sûre), bande son (nappe synthétique ou musique importée, ducking, loudnorm -16 LUFS), planches contact et revue visuelle.
+- **Sous-titres ASS** : style par projet (police, taille, contour, couleurs, marges), safe zones par plateforme, découpage automatique, templates base / surlignage / kinétique, overlays titre/CTA.
+- **Studio & rendu** (`/studio`, écran unique de production) : bible, médias, scénario, édition visuelle des plans avec vignettes, narration/sous-titres par plan, aperçu audio par ligne, aperçu vidéo ffmpeg, regénération/remplacement d’images, transitions/animations, bande son, file de jobs avec progression, logs, annulation effective (arrêt du process ffmpeg et suppression du fichier partiel) et reprise.
+- **Exports plateformes** : TikTok, YouTube Shorts, Instagram Reels et Facebook Reels en 1080×1920, 30 fps, H.264/AAC 48 kHz, ~8 Mb/s, `faststart`, 30–90 s ; variantes multiples par épisode.
+- **QA automatique** : ffprobe (dimensions, fps, codecs, bitrate, faststart, durée), 3 frames clés, détection de plans noirs, images figées et silences, safe zones, durées de plans, marqueurs de revue ; erreurs bloquantes et avertissements dans l’UI.
+- **Réglages complets** (`/settings`) : fournisseurs IA et clés masquées, styles, voix locales téléchargeables (Piper, progression/annulation/reprise) et profils cloud, plateformes/animations, langue et thème, diagnostics ffmpeg/ffprobe + espace disque/permissions, échantillons chat/image/TTS avec aperçu, notifications système, mises à jour manuelles, page À propos/Licences.
+- **Multi-plateformes** : le même code UI Rust (`packages/ui`) et la même API de server functions (`packages/api`) alimentent le desktop (`packages/desktop`) et le web (`packages/web`, Axum côté serveur) ; `packages/mobile` est réservé pour plus tard.
+- **Desktop** : instance unique, dialogues natifs (texte, média, musique, ZIP, binaires), notifications système, mises à jour signées **manuelles uniquement**, encodage H.264 matériel sondé avec repli logiciel.
 
-## Shared UI crate
-
-The workspace contains a `ui` crate with components that are shared between multiple platforms. You should put any UI elements you want to use in multiple platforms in this crate. You can also put some shared client side logic in this crate, but be careful to not pull in platform specific dependencies. The `ui` crate starts out something like this:
+## Architecture du workspace Dioxus
 
 ```
-ui/
-├─ src/
-│  ├─ lib.rs # The entrypoint for the ui crate
-│  ├─ hero.rs # The Hero component that will be used in every platform
-│  ├─ echo.rs # The shared echo component that communicates with the server
-│  ├─ navbar.rs # The Navbar component that will be used in the layout of every platform's router
+story-creator-dx/
+├─ Cargo.toml                 # workspace Dioxus 0.7.1
+├─ packages/
+│  ├─ ui/                     # composants, routes et hooks partagés (client)
+│  ├─ api/                    # server functions Dioxus + logique serveur (SQLite, jobs, ffmpeg, IA)
+│  ├─ web/                    # point d'entrée web (wasm + serveur Axum)
+│  ├─ desktop/                # point d'entrée desktop (WebView locale + serveur embarqué)
+│  └─ mobile/                 # point d'entrée mobile (réserve, non prioritaire)
+└─ docs/                      # documentation fonctionnelle et technique adaptée
 ```
 
-## Shared backend logic
+- Les appels front → backend passent par des **server functions Dioxus** (`#[post("/api/...")]` / `#[get]`, `#[server]`), pas par des commandes Tauri ni `invoke`.
+- Le backend (`packages/api`, feature `server`) tourne côté serveur/desktop et accède à SQLite, aux fichiers et aux processus ffmpeg/Piper.
+- Le desktop embarque la même UI que le web ; le web permet un futur déploiement serveur (auto-hébergé) sans réécrire le métier.
+- Les API propres au desktop (dialogues, notifications, single-instance, mises à jour) vivent dans `packages/desktop`, jamais dans `ui` ni `api` partagés.
 
-The workspace contains a `api` crate with shared backend logic. This crate defines all of the shared server functions for all platforms. Server functions are async functions that expose a public API on the server. They can be called like a normal async function from the client. When you run `dx serve`, all of the server functions will be collected in the server build and hosted on a public API for the client to call. The `api` crate starts out something like this:
+## Prérequis
 
-```
-api/
-├─ src/
-│  ├─ lib.rs # Exports a server function that echos the input string
-```
+- Rust stable (édition 2024 recommandée, édition 2021 acceptée par le workspace).
+- [Dioxus CLI `dx`](https://dioxuslabs.com/learn/0.7/) ≥ 0.7 (`cargo binstall dioxus-cli` ou `cargo install dioxus-cli`) — le projet cible `dioxus = "0.7.1"`.
+- Cible wasm pour le web : `rustup target add wasm32-unknown-unknown`.
+- Dépendances système pour le desktop Linux (WebKitGTK) :
 
-### Serving Your App
+  ```bash
+  sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+    libayatana-appindicator3-dev librsvg2-dev patchelf
+  ```
 
-Navigate to the platform crate of your choice:
-```bash
-cd web
-```
+- `ffmpeg`/`ffprobe` et `piper` : sidecars attendus à côté de l'exécutable ou configurés dans Réglages → Diagnostic / `PATH` (le script de téléchargement `scripts/fetch-ffmpeg` du projet Tauri sera porté dans le workspace).
 
-and serve:
+## Installation et lancement
 
 ```bash
-dx serve
+# Desktop (WebView native + serveur local)
+dx serve --desktop --package desktop
+
+# Web (wasm + serveur Axum)
+dx serve --web --package web
+
+# Vérifications workspace
+cargo check --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets
+cargo test --workspace
 ```
 
+Build de distribution (desktop) : `dx bundle --desktop --package desktop` (desktop, web et mobile partagent les mêmes crates `ui`/`api`).
+
+## Fournisseurs IA
+
+Le projet utilise une API **compatible OpenAI** avec deux profils seedés, dans cet ordre :
+
+### 1. Priorité — passerelle FreeLLMAPI (compatible OpenAI)
+
+- **Base URL** : `https://ia-freellmapi.applix.fr/v1` (en local, remplaçable par `http://localhost:3001/v1` dans Réglages).
+- **Clé** : clé `freellmapi-…` saisie dans **Réglages → Fournisseurs IA** (champ masqué), stockée dans le **keyring OS** ; jamais dans les projets, exports, SQLite, logs ou DebugPanel.
+- **Modèle par défaut** : `auto` (ou `auto:smart`, `auto:fast`, `auto:cheap`, `auto:reliable`, `auto:balanced`, `auto:<profil>`).
+- **Endpoints** :
+  - `POST /v1/chat/completions` — texte, JSON structuré (`genai` + `ServiceTargetResolver`), tool calling.
+  - `GET /v1/models` — test de connexion et validation des modèles.
+  - `POST /v1/images/generations` — images (champ `image` pour les références personnages).
+  - `POST /v1/audio/speech` — synthèse vocale avec cache par hash et durée exacte ffprobe.
+  - `GET /v1/docs` et `GET /v1/openapi.json` — documentation OpenAPI.
+
+### 2. Secours — OpenRouter
+
+- **Base URL** : `https://openrouter.ai/api/v1`
+- **Chat** : `POST /chat/completions` avec `openrouter/auto` (JSON structuré supporté).
+- **Images** : `POST /images` avec `google/gemini-2.5-flash-image` (`aspect_ratio`, `resolution`, `response_format`, `input_references`).
+- **TTS** : `POST /audio/speech` avec `fish-audio/s3-pro:free` (mp3/pcm) ; les voix OpenAI génériques (`nova`, `alloy`, `shimmer`, etc.) sont ignorées pour OpenRouter afin de laisser le modèle utiliser sa voix par défaut ou une voix spécifique.
+- **Catalogues** : `GET /models` est complété par `GET /images/models` et `GET /audio/speech/models` pour valider les modèles dédiés.
+- Utilisé automatiquement si FreeLLMAPI est indisponible ou en erreur, ou choisi explicitement comme provider du projet.
+
+### Clés API et secrets
+
+- Stockage principal : keyring OS (`keyring` : Secret Service Linux, Keychain macOS, Credential Manager Windows), service `story-creator`, entrée par identifiant de provider.
+- Fallback développement : `STORY_CREATOR_API_KEY_<ID_PROVIDER>` (caractères non alphanumériques remplacés par `_`), par exemple `STORY_CREATOR_API_KEY_FREELLMAPI` ou `STORY_CREATOR_API_KEY_OPENROUTER`.
+- Aucune clé n’est stockée dans SQLite, les manifests, les exports ZIP, les logs ou les événements du DebugPanel.
+- Supprimer une clé du keyring l’efface immédiatement ; une variable d’environnement définie reste prioritaire en développement.
+
+### Styles, cohérence des prompts et voix
+
+- Presets de styles intégrés (peinture africaine cinématographique, photoréaliste, estampe, aquarelle, animation 2D) avec phrase de style + suffixe anti-anachronisme/filigrane, éditables dans **Réglages → Styles**.
+- Constructeur de prompt (`prompt_build_image`) injectant automatiquement les descriptions stables des personnages et des lieux à chaque scène.
+- Profils de voix françaises seedés (`nova`/`alloy`/`shimmer`, `model: "auto"`) + catalogue de voix ; synthèse via `/audio/speech` avec cache disque et durée exacte ffprobe.
+- Images retournées en JPEG/PNG converties en PNG canonique côté pipeline ; reprises et cache par hash.
+
+## Documentation
+
+- [docs/USER_GUIDE.md](docs/USER_GUIDE.md) — guide utilisateur, dépannage, presets plateformes, modèle de données.
+- [docs/guide/README.md](docs/guide/README.md) — guide illustré (captures + exemple Le Corbeau et le Renard).
+- [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) — cahier des charges fonctionnel et parcours UX.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture Dioxus, modèle de données, stockage, jobs, rendu, sécurité.
+- [docs/API.md](docs/API.md) — contrat des server functions Dioxus (erreurs, endpoints, types).
+- [docs/ROADMAP.md](docs/ROADMAP.md) — phases du portage et tâches détaillées.
+- [docs/LICENSES.md](docs/LICENSES.md) — licence MIT, sidecars Piper/ffmpeg, voix CC-BY/CC0 et dépendances.
+- [docs/TTS_OFFLINE.md](docs/TTS_OFFLINE.md) — benchmark et choix du TTS local (Piper siwis), prononciation.
+- [docs/LOGO.md](docs/LOGO.md) — pipeline du logo et des icônes.
+- [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) — audit sécurité et risques résiduels (cible Dioxus).
+- [docs/E2E_DESKTOP.md](docs/E2E_DESKTOP.md) — validation E2E desktop avec vraies clés.
+
+## Architecture en bref
+
+```
+packages/ui/                  UI Dioxus partagée (rsx!, signals, router)
+├── pages/                    /, /wizard, /studio, /settings
+├── components/               dashboard projets, assistant, studio, réglages, job queue, aperçus
+├── hooks/                    état et actions (projets, scénario, storyboard, jobs, rendu, voix…)
+└── api_client/               appels typés aux server functions (jamais d'appel brut)
+packages/api/                 backend Rust exécuté côté serveur/desktop
+├── migrations/              0001_init … 0007_phase7 (SQLite versionné)
+├── src/
+│   ├── lib.rs                agrégation des server functions + état applicatif
+│   ├── state.rs              AppState (SQLite, stockage, JobManager, client HTTP)
+│   ├── db.rs / seed.rs       SQLite, migrations versionnées, seed providers/styles/plateformes/voix
+│   ├── storage.rs            Projets, manifeste JSON, export/import ZIP, archivage, nettoyage
+│   ├── security.rs           Validation IDs/chemins/SSRF/settings/archive/confidentialité
+│   ├── jobs.rs               File de jobs persistante (progression, logs, annulation, retry, reprise)
+│   ├── binaries.rs           Diagnostic ffmpeg/ffprobe + encodeurs H.264
+│   ├── secrets.rs            Clés API via keyring OS + fallback variables d'environnement
+│   ├── providers.rs          Profils OpenAI-like, catalogues, test, texte via genai, fallback
+│   ├── presets.rs / prompts.rs / bible.rs / script.rs / storyboard.rs
+│   ├── images.rs / tts.rs / voice.rs / local_tts.rs / pronunciation.rs
+│   ├── soundtrack.rs / subtitles.rs / platform.rs / render.rs / qa.rs / review.rs
+│   ├── models.rs / error.rs  Types serde + erreur API sérialisée
+│   └── api/                  server functions par domaine (projects, jobs, settings, providers,
+│                             media, storyboard, render, notifications, updater, etc.)
+packages/desktop/             entrée desktop : fenêtre Dioxus, dialogues rfd, notifications, single-instance,
+                              mise à jour manuelle, ffmpeg/Piper sidecars
+packages/web/                 entrée web : wasm + serveur Axum exposant packages/api
+packages/mobile/              entrée mobile (réserve)
+docs/                         documentation adaptée au portage
+```
+
+- Données cible : `story-creator.db` + `projects/<id>/` (`manifest.json`, `media/img`, `media/audio`, `out`, `cache`) dans le dossier de données applicatif (desktop : `~/.local/share/story-creator/` Linux, chemins équivalents macOS/Windows ; surcharge possible par `STORY_CREATOR_DATA_DIR` ; web : dossier configurable côté serveur).
+- Écrans :
+  - `/` : dashboard projets.
+  - `/wizard` : assistant de création.
+  - `/studio` : atelier unique de production (bible, médias, scénario, voix + lexique, storyboard, animations, sous-titres, bande son, rendu/file de jobs).
+  - `/settings` : fournisseurs, styles, voix, préférences, diagnostics, échantillons, notifications, mises à jour.
+- Instance unique : une seconde ouverture réactive la fenêtre existante (côté desktop).
+- Mises à jour signées : vérification **manuelle uniquement** dans **Réglages → Mises à jour** (endpoint GitHub Releases ; signature vérifiée avant installation).
+- DebugPanel (dev uniquement) : appels server functions et événements runtime, avec redaction des secrets ; absent du bundle de production.
+
+## Tests et vérifications
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked
+cargo test --workspace --locked
+# frontend web / desktop
+dx check --web --package web
+dx check --desktop --package desktop
+```
+
+- Suite Rust cible : tests par module (migrations, stockage/export/import, jobs/annulation effective, binaires, providers/fallback/genai, presets/prompts, TTS cloud et local Piper factice, lexique de prononciation, téléchargement/reprise/hash des voix, images, bible, scénario, storyboard, voix off cache/reprise, bibliothèque, lots d’images, mixage audio, revue, plateformes/animations, ASS/safe zones, golden render + 4 plateformes 1080×1920 + QA étendue + aperçu, sécurité, archivage/overview).
+- Smoke tests réels optionnels (ignorés par défaut) :
+
+  ```bash
+  STORY_CREATOR_API_KEY_FREELLMAPI=... cargo test --package api real_freellmapi -- --ignored
+  STORY_CREATOR_API_KEY_OPENROUTER=... cargo test --package api real_openrouter -- --ignored
+  ```
+
+- Checklist manuelle restante et validation E2E : [docs/E2E_DESKTOP.md](docs/E2E_DESKTOP.md).
+
+## Sécurité et limites connues
+
+- Validation centralisée des chemins/URLs/archives et protection SSRF/DNS côté serveur ; les server functions sont le seul point d'entrée public et valident toutes leurs entrées.
+- Desktop : WebView locale et serveur local non exposé sur le réseau ; côté web, l'exposition réseau devra ajouter authentification, limitation de débit et HTTPS (voir [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)).
+- Pas de STT/Whisper embarqué : les timings de sous-titres viennent des lignes TTS.
+- TTS hors ligne : Piper (sidecar GPL) + voix FR CC-BY/CC0 téléchargées à la demande ; le binaire `piper` doit être installé ou configuré (`piper_path` / `STORY_CREATOR_PIPER_PATH`).
+- L’annulation d’un job de rendu arrête le processus ffmpeg (SIGTERM puis SIGKILL) et supprime le MP4 partiel ; les autres jobs restent coopératifs.
+- La détection de filigrane QA s’appuie sur les marqueurs de revue visuelle, pas sur de la vision par ordinateur.
+- La résolution DNS est contrôlée avant requête mais `reqwest` résout à nouveau (risque résiduel de rebinding DNS).

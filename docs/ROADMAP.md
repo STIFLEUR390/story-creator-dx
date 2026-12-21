@@ -1,0 +1,40 @@
+# Roadmap — Story Creator DX (portage Dioxus)
+
+Application **multi-plateformes** Rust fullstack (Dioxus 0.7.1 : desktop + web, mobile en réserve) pour transformer un récit en épisodes vidéo courts adaptés à TikTok, YouTube Shorts, Instagram Reels et Facebook Reels. Portage du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator).
+
+Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2auqw6` (workspace `GAiYlKA3Nr2yEh3Ea40IY0f0tvK4rjQ0`), numérotées STO-1 à STO-47. Les tâches de portage Dioxus reprennent les mêmes fonctionnalités avec le préfixe `DX-`.
+
+## Décisions techniques de base (validées)
+
+- **Framework** : Dioxus 0.7.1 fullstack (`dioxus = "0.7.1"`, features `fullstack`, `router`, `web`/`desktop`/`mobile` par crate). UI en `rsx!` Rust partagée dans `packages/ui` ; backend en server functions dans `packages/api` ; entrées plateformes dans `packages/{web,desktop,mobile}`.
+- **Transport** : server functions Dioxus (`#[post("/api/...")]` / `#[get]` / `#[server]`) exposées sur Axum ; côté desktop, serveur local embarqué (loopback) ; côté web, même serveur Axum sert wasm + API. Suppression totale d'Astro/React/Tauri IPC.
+- **IA** : `genai` pour le texte (JSON structuré, profils OpenAI-like multiples), FreeLLMAPI prioritaire et OpenRouter en secours. Images et TTS via client HTTP `reqwest` dédié (OpenRouter `/api/v1/images` + adaptateur `/images/generations`, `/api/v1/audio/speech`).
+- **Voix off** : **TTS local Piper hors ligne par défaut** (voix `fr_FR-siwis-medium` CC-BY 4.0, téléchargée à la demande, lexique de prononciation par projet, 0 clé API) ; TTS cloud compatible OpenAI en secours. Voir `docs/TTS_OFFLINE.md`.
+- **Rendu** : ffmpeg et ffprobe embarqués en sidecars desktop (ou installés côté serveur web), détection de l'encodeur H.264 disponible (`libx264`, `libopenh264`, fallback VAAPI). 1080x1920, 30 fps, H.264 + AAC 48 kHz, faststart.
+- **Stockage** : local-first, SQLite + médias sur disque dans le dossier app data (`directories`, surcharge `STORY_CREATOR_DATA_DIR`) ; projet exportable/importable en zip avec manifest JSON versionné.
+- **Plateformes** : preset 9:16 1080x1920, cible 30–90 s, safe zones par plateforme, métadonnées titre/description/hashtags.
+- **Clés API** : keyring OS, jamais en clair dans les projets/exports/logs.
+- **Desktop natif** : `rfd` (dialogues), notifications système, instance unique, mises à jour manuelles signées. Le web n'utilise aucune API native desktop.
+
+## Étapes du portage Dioxus
+
+- **DX-0 — Scaffold workspace** : workspace Dioxus 0.7.1, crates `ui`/`api`/`web`/`desktop`/`mobile`, `dx serve` fonctionnel, documentation adaptée. **Terminé.**
+- **DX-1 — Fondations backend** : `packages/api` (AppState, SQLite + migrations 0001→0007, stockage, file de jobs, binaires ffmpeg/Piper, security, models/error), server functions projets/jobs/settings, tests migrations/stockage/jobs/sécurité. **À porter.**
+- **DX-2 — Fournisseurs IA** : providers, secrets keyring, `genai`, images, TTS cloud, presets/prompts/bible. **À porter.**
+- **DX-3 — Moteur narratif** : script LLM, édition manuelle, storyboard, prompts, régénération. **À porter.**
+- **DX-4 — Production média** : voix off + Piper local + lexique, bibliothèque, lots d'images, bande son, revue/planches contact. **À porter.**
+- **DX-5 — Montage & QA** : sous-titres ASS, animations, plateformes, moteur ffmpeg, QA, annulation effective, aperçu. **À porter.**
+- **DX-6 — UI Dioxus** : `packages/ui` (pages `/`, `/wizard`, `/studio`, `/settings`, composants, hooks/signaux, `api_client`), DebugPanel dev, thème/préférences. **À porter.**
+- **DX-7 — Desktop natif** : fenêtre Dioxus, dialogues `rfd`, instance unique, notifications, mises à jour manuelles, sidecars ffmpeg/Piper, icônes. **À porter.**
+- **DX-8 — Web** : build wasm + serveur Axum, uploads/téléchargements (import/export ZIP, médias), SSE jobs/téléchargements, CSP, durcissement exposition réseau. **À définir/porter.**
+- **DX-9 — Qualité, CI, release, docs** : tests workspace, golden render, CI GitHub Actions, workflow release desktop, doc réconciliée, audit sécurité, E2E réel. **À faire.**
+- **DX-10 — Validation E2E desktop** avec vraies clés (voir [E2E_DESKTOP.md](E2E_DESKTOP.md)). **En attente.**
+
+## Statut (2026-12-21)
+
+- DX-0 scaffold Dioxus 0.7.1 : **terminé** (workspace 5 crates, `Cargo.toml`, docs adaptées).
+- Fonctionnalités métier : **à porter** depuis `STIFLEUR390/story-creator` (phases 0 à 7 et v1.5 terminées côté Tauri ; voir l'historique dans ce dépôt).
+- Documentation : copiée et adaptée à Dioxus (`README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ROADMAP.md`, guides, licences, sécurité).
+- GitHub : description et topics alignés sur le portage Dioxus.
+
+Voir les descriptions détaillées et critères d'acceptation dans Kaneo.
