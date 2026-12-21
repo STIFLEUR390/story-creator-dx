@@ -281,7 +281,7 @@ pub fn list_voice_profiles(
     let mut profiles = Vec::new();
     if let Some(project_id) = project_id {
         let sql = format!(
-            "SELECT {VOICE_COLUMNS} FROM voice_profiles WHERE project_id IS NULL OR project_id = ?1 ORDER BY CASE WHEN id = 'voice-preset-local-siwis' THEN 0 ELSE 1 END, (provider_id = 'local-piper') DESC, project_id IS NOT NULL, name ASC"
+            "SELECT {VOICE_COLUMNS} FROM voice_profiles WHERE project_id IS NULL OR project_id = ?1 ORDER BY CASE WHEN id = 'voice-preset-local-kokoro' THEN 0 ELSE 1 END, (provider_id = 'local-kokoro') DESC, project_id IS NOT NULL, name ASC"
         );
         let mut statement = connection.prepare(&sql)?;
         let rows = statement.query_map(params![project_id], voice_profile_from_row)?;
@@ -290,7 +290,7 @@ pub fn list_voice_profiles(
         }
     } else {
         let sql = format!(
-            "SELECT {VOICE_COLUMNS} FROM voice_profiles ORDER BY CASE WHEN id = 'voice-preset-local-siwis' THEN 0 ELSE 1 END, (provider_id = 'local-piper') DESC, name ASC"
+            "SELECT {VOICE_COLUMNS} FROM voice_profiles ORDER BY CASE WHEN id = 'voice-preset-local-kokoro' THEN 0 ELSE 1 END, (provider_id = 'local-kokoro') DESC, name ASC"
         );
         let mut statement = connection.prepare(&sql)?;
         let rows = statement.query_map([], voice_profile_from_row)?;
@@ -441,6 +441,14 @@ pub fn tts_voice_catalog() -> Vec<TtsVoiceOption> {
     // FreeLLMAPI routes speech through its media catalog with model "auto" and
     // translates OpenAI voice names to the selected provider's voice.
     vec![
+        TtsVoiceOption {
+            id: "ff_siwis".into(),
+            label: "Siwis — Kokoro local (hors ligne)".into(),
+            language: "fr".into(),
+            family: "kokoro".into(),
+            model_hint: "kokoro-82m".into(),
+            notes: "Voix française Kokoro-82M, synthèse locale sans clé API.".into(),
+        },
         TtsVoiceOption {
             id: "nova".into(),
             label: "Nova — FreeLLMAPI (chaleureuse)".into(),

@@ -22,7 +22,6 @@ const H264_ENCODER_NAMES: [&str; 7] = [
 pub enum BinaryKind {
     Ffmpeg,
     Ffprobe,
-    Piper,
 }
 
 impl BinaryKind {
@@ -30,7 +29,6 @@ impl BinaryKind {
         match self {
             Self::Ffmpeg => "ffmpeg",
             Self::Ffprobe => "ffprobe",
-            Self::Piper => "piper",
         }
     }
 
@@ -38,7 +36,6 @@ impl BinaryKind {
         match self {
             Self::Ffmpeg => "ffmpeg_path",
             Self::Ffprobe => "ffprobe_path",
-            Self::Piper => "piper_path",
         }
     }
 
@@ -46,7 +43,6 @@ impl BinaryKind {
         match self {
             Self::Ffmpeg => ["STORY_CREATOR_FFMPEG_PATH", "FFMPEG_PATH"],
             Self::Ffprobe => ["STORY_CREATOR_FFPROBE_PATH", "FFPROBE_PATH"],
-            Self::Piper => ["STORY_CREATOR_PIPER_PATH", "PIPER_PATH"],
         }
     }
 
@@ -295,19 +291,11 @@ fn diagnose_with_path(
         BinaryKind::Ffprobe,
         resolve_binary_with_path(connection, BinaryKind::Ffprobe, exe_dir, dev_dir, path_env),
     );
-    let piper = probe_binary(
-        BinaryKind::Piper,
-        resolve_binary_with_path(connection, BinaryKind::Piper, exe_dir, dev_dir, path_env),
-    );
-
     let mut errors = Vec::new();
     if let Some(error) = &ffmpeg.error {
         errors.push(error.clone());
     }
     if let Some(error) = &ffprobe.error {
-        errors.push(error.clone());
-    }
-    if let Some(error) = &piper.error {
         errors.push(error.clone());
     }
 
@@ -342,7 +330,6 @@ fn diagnose_with_path(
     BinariesDiagnostic {
         ffmpeg,
         ffprobe,
-        piper,
         h264_encoders,
         hardware_encoders,
         ready,
@@ -540,20 +527,14 @@ mod tests {
         std::fs::write(&ffprobe_path, "#!/bin/sh\necho 'ffprobe version 9.1'\n").unwrap();
         std::fs::set_permissions(&ffprobe_path, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-        let piper_path = dir.path().join("piper");
-        std::fs::write(&piper_path, "#!/bin/sh\necho 'piper version 1.2.0'\n").unwrap();
-        std::fs::set_permissions(&piper_path, std::fs::Permissions::from_mode(0o755)).unwrap();
-
         write_setting(&connection, "ffmpeg_path", ffmpeg_path.to_str().unwrap()).unwrap();
         write_setting(&connection, "ffprobe_path", ffprobe_path.to_str().unwrap()).unwrap();
-        write_setting(&connection, "piper_path", piper_path.to_str().unwrap()).unwrap();
 
         let diagnostic = diagnose_with(&connection, None, None);
         assert!(diagnostic.ready, "errors: {:?}", diagnostic.errors);
         assert_eq!(diagnostic.ffmpeg.version.as_deref(), Some("9.1"));
         assert_eq!(diagnostic.ffmpeg.source.as_deref(), Some("settings"));
         assert_eq!(diagnostic.h264_encoders, vec!["libx264"]);
-        assert_eq!(diagnostic.piper.version.as_deref(), Some("1.2.0"));
         assert!(diagnostic.errors.is_empty());
     }
 

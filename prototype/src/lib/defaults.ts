@@ -14,8 +14,8 @@ export const DEFAULT_PROVIDERS: ProviderProfile[] = [
 ];
 
 export const DEFAULT_VOICES: VoiceProfile[] = [
-  { id: 'piper-fr-lora', name: 'Piper FR — Lora', locale: 'fr-FR', kind: 'local', hash: 'a91f4c2e', sizeMb: 63 },
-  { id: 'piper-fr-siwis', name: 'Piper FR — Siwis', locale: 'fr-FR', kind: 'local', hash: 'd3b07a19', sizeMb: 61 },
+  { id: 'kokoro-fr-siwis', name: 'Kokoro FR — Siwis', locale: 'fr-FR', kind: 'local', hash: 'a91f4c2e', sizeMb: 63 },
+  { id: 'kokoro-fr-siwis-2', name: 'Kokoro FR — Siwis', locale: 'fr-FR', kind: 'local', hash: 'd3b07a19', sizeMb: 61 },
   { id: 'cloud-fr-nova', name: 'FR Nova (cloud)', locale: 'fr-FR', kind: 'cloud', hash: 'cc12e907', sizeMb: 0 },
 ];
 

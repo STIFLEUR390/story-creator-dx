@@ -13,7 +13,7 @@ Portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/
 - **Métadonnées & publication** : générer pour chaque épisode/plateforme titre, description/caption, tags/hashtags, mention IA et métadonnées de publication, **éditables** et copiables pour publication manuelle. Publication automatique **en un clic** depuis Studio via les APIs réseaux sociaux configurables dans Réglages (TikTok, YouTube, Instagram, Facebook ; passerelle treg ou Postiz ou APIs directes), clés/OAuth dans le keyring, jobs de publication avec statut/retry. Voir la section treg ci-dessous.
 - **Base de données** : **SQLite** (`rusqlite`) reste la base retenue (local-first, desktop + web auto-hébergé) ; pas de Postgres/pgrust nécessaire pour le mono-utilisateur. Context7 n’a pas de lib `pgrust` ; ne changer de base que si un besoin multi-utilisateur documenté apparaît.
 - **Données** : dossier app data `story-creator` (`directories`, surcharge `STORY_CREATOR_DATA_DIR`), `story-creator.db` + `projects/<id>/`.
-- **TTS** : la doc (`docs/TTS_OFFLINE.md`, `docs/LICENSES.md`) décrit encore Piper ; l'utilisateur a indiqué vouloir utiliser **Kokoro TTS** pour la suite — mettre à jour doc et implémentation quand le TTS sera porté.
+- **TTS** : **Kokoro TTS local** intégré dans `packages/api/src/kokoro.rs` (`kokoro-micro` + Kokoro-82M `kokoro-v1.0.onnx`, voix `voices-v1.0.bin` / `ff_siwis`, Apache-2.0 + voix CC-BY 4.0 SIWIS). Modèle et voix sont téléchargés à la demande dans `models/kokoro/` (SHA-256 vérifié, surcharge `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH`), synthèse WAV 24 kHz en cache `cache/tts`. Piper est retiré (plus de binaire ni de sidecar). Lexique de prononciation et orchestration voix restent en DX-4.
 
 ## Workspace et conventions
 
@@ -55,7 +55,7 @@ dx build --desktop --package desktop
 - `cargo check --workspace` et `dx build --web --package web` vérifiés OK ; `dx serve --web --package web --port 8123` sert HTTP 200 et enregistre `POST /api/echo`.
 - Le port 8080 est occupé par un proxy sur cette machine : lancer le web sur `--port 8123` (ou autre) et tester avec `curl --noproxy '*'`.
 - Build desktop Linux bloqué si dépendances système absentes : `pkg-config`, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`.
-- Le script de téléchargement des sidecars ffmpeg n'est pas encore porté ; ffmpeg/ffprobe et Piper ne sont pas requis pour le scaffold.
+- Le script de téléchargement des sidecars ffmpeg n'est pas encore porté ; ffmpeg/ffprobe restent requis pour le rendu. Kokoro est embarqué dans le binaire (ONNX Runtime) : aucun binaire TTS externe ; le modèle/les voix (~354 Mo) se téléchargent au premier usage.
 - Aucun CI, tests métier ni workflow release dans ce dépôt pour l'instant ; ne pas se fier aux nombres de tests décrits dans la doc (ils viennent du projet Tauri).
 
 ## Kaneo (suivi projet)

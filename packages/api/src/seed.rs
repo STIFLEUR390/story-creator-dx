@@ -14,36 +14,25 @@ const DEFAULT_STYLE_SUFFIX: &str = "sans texte, sans filigrane, sans signature, 
 pub fn seed_defaults(connection: &rusqlite::Connection) -> ApiResult<()> {
     let timestamp = Utc::now().to_rfc3339();
     seed_default_account(connection, &timestamp)?;
-    // Built-in offline TTS provider (Piper sidecar) and downloadable FR voices.
+    // Built-in offline TTS provider (Kokoro-82M embedded) and FR voice profile.
     connection.execute(
-        "INSERT OR IGNORE INTO provider_configs (id, name, base_url, kind, models_json, capabilities_json, is_default, priority, enabled, created_at, updated_at) VALUES ('local-piper', 'TTS local (Piper)', 'local://piper', 'local-piper', '{\"text\":[],\"image\":[],\"tts\":[\"piper\"]}', '{\"text\":false,\"image\":false,\"tts\":true,\"vision\":false}', 0, 0, 1, ?1, ?1)",
+        "INSERT OR IGNORE INTO provider_configs (id, name, base_url, kind, models_json, capabilities_json, is_default, priority, enabled, created_at, updated_at) VALUES ('local-kokoro', 'TTS local (Kokoro)', 'local://kokoro', 'local-kokoro', '{\"text\":[],\"image\":[],\"tts\":[\"kokoro-82m\"]}', '{\"text\":false,\"image\":false,\"tts\":true,\"vision\":false}', 0, 0, 1, ?1, ?1)",
         params![timestamp],
     )?;
-    for (id, name, voice, instructions) in [
-        (
-            "voice-preset-local-siwis",
-            "Narrateur local — Siwis (recommandée)",
-            "fr_FR-siwis-medium",
-            "Voix locale hors ligne Piper, stable d'une vidéo à l'autre.",
-        ),
-        (
-            "voice-preset-local-mls",
-            "Narrateur local — MLS",
-            "fr_FR-mls-medium",
-            "Voix locale hors ligne Piper (MLS).",
-        ),
-        (
-            "voice-preset-local-gilles",
-            "Narrateur local — Gilles (léger)",
-            "fr_FR-gilles-low",
-            "Voix locale hors ligne Piper (Gilles, rapide).",
-        ),
-    ] {
-        connection.execute(
-            "INSERT OR IGNORE INTO voice_profiles (id, project_id, name, provider_id, model, voice, language, instructions, params_json, created_at, updated_at) VALUES (?1, NULL, ?2, 'local-piper', 'piper', ?3, 'fr', ?4, '{\"response_format\":\"wav\"}', ?5, ?5)",
-            params![id, name, voice, instructions, timestamp],
-        )?;
-    }
+    // Migrate the removed Piper defaults to Kokoro without touching unrelated providers.
+    connection.execute(
+        "DELETE FROM voice_profiles WHERE id IN ('voice-preset-local-siwis', 'voice-preset-local-mls', 'voice-preset-local-gilles')",
+        [],
+    )?;
+    connection.execute(
+        "UPDATE voice_profiles SET provider_id = 'local-kokoro', model = 'kokoro-82m', voice = 'ff_siwis', params_json = '{\"response_format\":\"wav\"}', updated_at = ?1 WHERE provider_id = 'local-piper'",
+        params![timestamp],
+    )?;
+    connection.execute("DELETE FROM provider_configs WHERE id = 'local-piper'", [])?;
+    connection.execute(
+        "INSERT OR IGNORE INTO voice_profiles (id, project_id, name, provider_id, model, voice, language, instructions, params_json, created_at, updated_at) VALUES ('voice-preset-local-kokoro', NULL, 'Narrateur local — Siwis (Kokoro, recommandée)', 'local-kokoro', 'kokoro-82m', 'ff_siwis', 'fr', 'Voix locale hors ligne Kokoro-82M, stable d''une vidéo à l''autre.', '{\"response_format\":\"wav\"}', ?1, ?1)",
+        params![timestamp],
+    )?;
     let already_seeded: Option<String> = connection
         .query_row(
             "SELECT value FROM settings WHERE key = 'defaults_seeded_v1'",
@@ -403,8 +392,98 @@ mod tests {
             .query_row("SELECT count(*) FROM voice_profiles", [], |row| row.get(0))
             .unwrap();
         assert!(providers >= 3);
+        assert!(
+            connection
+                .query_row(
+                    "SELECT count(*) FROM provider_configs WHERE id = 'local-piper'",
+                    [],
+                    |row| row.get::<_, i64>(0),
+                )
+                .unwrap()
+                == 0
+        );
+        assert!(connection
+            .query_row(
+                "SELECT count(*) FROM provider_configs WHERE id = 'local-kokoro' AND kind = 'local-kokoro'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap()
+            == 1);
         assert_eq!(styles, 5);
         assert_eq!(platforms, 4);
-        assert!(voices >= 6);
+        assert!(voices >= 4);
+        assert_eq!(voices, 4);
+    }
+
+    #[test]
+    fn migrates_removed_piper_defaults_to_kokoro() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("PRAGMA foreign_keys = ON;")
+            .unwrap();
+        for sql in [
+            include_str!("../migrations/0001_init.sql"),
+            include_str!("../migrations/0002_phase2.sql"),
+            include_str!("../migrations/0003_phase3.sql"),
+            include_str!("../migrations/0004_phase4.sql"),
+            include_str!("../migrations/0005_phase5.sql"),
+            include_str!("../migrations/0006_phase6.sql"),
+            include_str!("../migrations/0007_phase7.sql"),
+        ] {
+            connection.execute_batch(sql).unwrap();
+        }
+        connection
+            .execute(
+                "INSERT INTO provider_configs (id, name, base_url, kind, models_json, capabilities_json, is_default, priority, enabled, created_at, updated_at) VALUES ('local-piper', 'TTS local (Piper)', 'local://piper', 'local-piper', '{}', '{}', 0, 0, 1, 't', 't')",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO voice_profiles (id, project_id, name, provider_id, model, voice, language, params_json, created_at, updated_at) VALUES ('voice-preset-local-siwis', NULL, 'Piper', 'local-piper', 'piper', 'fr_FR-siwis-medium', 'fr', '{}', 't', 't')",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO voice_profiles (id, project_id, name, provider_id, model, voice, language, params_json, created_at, updated_at) VALUES ('custom-local', NULL, 'Custom', 'local-piper', 'piper', 'fr_FR-siwis-medium', 'fr', '{}', 't', 't')",
+                [],
+            )
+            .unwrap();
+
+        seed_defaults(&connection).unwrap();
+
+        let old_provider: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM provider_configs WHERE id = 'local-piper'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(old_provider, 0);
+        let custom: (String, String, String) = connection
+            .query_row(
+                "SELECT provider_id, model, voice FROM voice_profiles WHERE id = 'custom-local'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            custom,
+            (
+                "local-kokoro".to_string(),
+                "kokoro-82m".to_string(),
+                "ff_siwis".to_string()
+            )
+        );
+        let seeded_kokoro: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM voice_profiles WHERE id = 'voice-preset-local-kokoro'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(seeded_kokoro, 1);
     }
 }

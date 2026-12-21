@@ -14,3 +14,7 @@ dioxus = { version = "0.7.10" }
 # workspace
 ui = { path = "packages/ui" }
 api = { path = "packages/api", default-features = false }
+
+[patch.crates-io]
+ort-sys = { path = "vendor/ort-sys" }
+kokoro-micro = { path = "vendor/kokoro-micro" }

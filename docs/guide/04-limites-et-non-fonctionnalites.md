@@ -3,7 +3,7 @@
 ## 4.1 Ce que l'application fait
 
 - Gestion multi-projets locale, assistant de création, découpage LLM en épisodes/scènes/lignes, édition manuelle, bible de projet.
-- Voix off ligne par ligne : **Piper local hors ligne** (voix FR téléchargeables) et/ou TTS cloud compatible OpenAI ; cache par hash, reprise, timings exacts ffprobe.
+- Voix off ligne par ligne : **Kokoro-82M local hors ligne intégré** (voix `ff_siwis`, modèle/voix téléchargés au premier usage avec SHA-256) et/ou TTS cloud compatible OpenAI ; cache par hash, reprise, timings exacts ffprobe.
 - Lexique de prononciation par projet (réécriture orthographique / IPA, aperçu, regénération ciblée, import/export JSON).
 - Storyboard `ceil(durée/3,6 s)` avec prompts, génération d'images par lots de 3 (cache/retries/fallback), revue visuelle et bibliothèque média.
 - Bande son : voix seule, nappe synthétique ou musique importée (boucle, ducking, loudnorm -16 LUFS).
@@ -18,7 +18,7 @@
 - **Pas de publication automatique sur les réseaux sociaux** : aucun envoi vers TikTok, YouTube, Instagram ou Facebook. Les vidéos sont rendues et exportées localement (MP4 + métadonnées JSON) ; la publication reste manuelle. Aucun compte social n'est connecté dans l'application.
 - **Pas de connexion treg / intégration agent dans l'application** : le MCP treg ou un service tiers n'est pas appelé par l'application.
 - **Pas de reconnaissance vocale (STT/Whisper)** : les timings et sous-titres viennent des durées des lignes TTS, pas d'un alignement automatique sur un audio existant.
-- **Pas de doublage/voix cloning** ni de génération de musique par IA ; uniquement Piper/TTS et nappe/musique importée.
+- **Pas de doublage/voix cloning** ni de génération de musique par IA ; uniquement Kokoro/TTS et nappe/musique importée.
 - **Pas de multi-utilisateur, cloud sync ni édition collaborative** : desktop et web auto-hébergé restent mono-utilisateur (un login/mot de passe protège l'accès, mais pas d'isolation multi-comptes). La version web partage le même code Rust (Dioxus fullstack + Axum) ; le mobile (`packages/mobile`) est réservé pour plus tard.
 - **Pas de vérification automatique des mises à jour au démarrage** : vérification manuelle dans Réglages → Mises à jour uniquement.
 - **Pas de détection automatique de filigrane** : la QA s'appuie sur les marqueurs de la revue visuelle, pas sur une analyse d'image avancée.
@@ -33,10 +33,10 @@
 - Les clés sont dans le keyring OS ; le fallback par variables d'environnement est réservé au développement. Ne partagez jamais vos clés dans un projet ou un ZIP.
 - Sans réseau, le TTS local et le rendu fonctionnent si la voix est déjà téléchargée ; le découpage LLM et la génération d'images nécessitent un fournisseur accessible.
 
-### Voix locale Piper
-- Le binaire `piper` doit être installé et trouvable (`PATH`, `piper_path`, `STORY_CREATOR_PIPER_PATH`). Les modèles/voix ne sont pas dans l'installeur : téléchargez-les dans Réglages → Voix (HuggingFace, ~60–77 Mo par voix, vérifiés SHA-256).
-- Les voix disponibles sont françaises : Siwis, MLS (CC-BY 4.0) et Gilles (CC0). La voix `tom` (AGPLv3) est volontairement exclue.
-- Les règles de prononciation IPA (`[[...]]`) ne fonctionnent qu'avec le moteur local Piper.
+### Voix locale Kokoro
+- Kokoro est intégré directement (aucun binaire ni sidecar `piper` à installer). Au premier appel, l'application télécharge ~310 Mo de modèle Kokoro-82M et ~27 Mo de voix dans `models/kokoro/` (SHA-256 vérifié) ; une connexion est donc requise la première fois. Ensuite la synthèse fonctionne hors ligne.
+- La voix française fournie est `ff_siwis` (CC-BY 4.0, SIWIS). Les voix cloud OpenAI-compatibles restent configurables en secours.
+- Le lexique de prononciation par projet est prévu en DX-4 (réécriture orthographique avant le moteur) ; l'injection directe de phonèmes IPA n'est pas supportée par le moteur Kokoro intégré.
 
 ### Rendu et QA
 - Les presets plateformes visent 30–90 s ; un épisode de moins de 30 s rend quand même mais génère un avertissement de durée.

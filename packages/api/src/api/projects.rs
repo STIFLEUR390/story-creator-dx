@@ -347,7 +347,7 @@ mod tests {
             .all(|provider| !provider.has_api_key
                 || provider.api_key_source.as_deref() == Some("env")));
         assert!(
-            provider_test_connection("local-piper".into())
+            provider_test_connection("local-kokoro".into())
                 .await
                 .unwrap()
                 .ok

@@ -138,7 +138,7 @@ export function SettingsPage() {
           {tab === 'voices' && (
             <div className="animate-in">
               <h2>Voix</h2>
-              <p className="muted mb-5 text-sm">Catalogue Piper simulé : téléchargement, progression, annulation, reprise et hash affiché.</p>
+              <p className="muted mb-5 text-sm">Catalogue Kokoro simulé : téléchargement, progression, annulation, reprise et hash affiché.</p>
               <div className="flex flex-col gap-3">
                 {voices.map((voice) => {
                   const progress = downloads[voice.id] ?? (voice.kind === 'local' ? 100 : 0);

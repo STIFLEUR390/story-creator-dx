@@ -18,30 +18,26 @@ dx serve --web --package web
 dx bundle --desktop --package desktop
 ```
 
-Les sidecars `ffmpeg`/`ffprobe` (et Piper) sont embarqués côté desktop dans l'application installée : aucune installation système de ffmpeg n'est requise pour l'utilisateur final. En version web, ffmpeg/ffprobe/Piper sont fournis par le serveur.
+Les sidecars `ffmpeg`/`ffprobe` sont embarqués côté desktop dans l'application installée : aucune installation système de ffmpeg n'est requise pour l'utilisateur final. Kokoro TTS est intégré directement dans le binaire (ONNX Runtime), sans binaire externe. En version web, ffmpeg/ffprobe sont fournis par le serveur.
 
 ## 1.1 bis. Connexion par défaut
 
 Identifiants par défaut (desktop et web) : **`admin`** / **`story-creator`**. Ils sont stockés hachés et modifiables dans **Réglages → Compte**. Changez le mot de passe avant d’héberger l’application sur Dokploy.
 
-## 1.2 Voix locale Piper (hors ligne, recommandée)
+## 1.2 Voix locale Kokoro (hors ligne, recommandée)
 
-La voix off par défaut est **locale et gratuite** : Piper + voix françaises. Les modèles ne sont pas embarqués dans l'installeur ; ils sont téléchargés à la demande dans le dossier de données de l'application.
+La voix off par défaut est **locale et gratuite** : Kokoro-82M intégré à l'application, avec la voix française `ff_siwis` (CC-BY 4.0). Aucun binaire TTS à installer et aucune clé API nécessaire.
 
-1. Installer le binaire `piper` officiel (paquet `piper-tts`, par exemple via `uv tool install piper-tts` ou le paquet de votre distribution) et s'assurer qu'il est exécutable :
-   - soit dans le `PATH` (`piper --help` fonctionne),
-   - soit son chemin est configuré via le réglage `piper_path` ou la variable d'environnement `STORY_CREATOR_PIPER_PATH`.
-2. Ouvrir **Réglages → Voix**, section **Voix locales hors ligne (Piper)**.
-3. Cliquer **Télécharger** sur la voix souhaitée :
-   - **Siwis** (moyenne, recommandée) — ~60 Mo, CC-BY 4.0 ;
-   - **MLS** (moyenne) — ~73 Mo, CC-BY 4.0 ;
-   - **Gilles** (légère, rapide) — ~60 Mo, CC0.
-4. Le téléchargement affiche sa progression, peut être annulé et **reprend après interruption**. Le fichier est vérifié par **SHA-256** avant d'être validé.
-5. Un profil de voix locale est automatiquement proposé en premier dans l'assistant : « Narrateur local — Siwis (recommandée) », « Gilles » ou « MLS ». Le profil est associé au projet (choix par projet).
+1. Au premier appel de synthèse vocale, l'application télécharge automatiquement dans `models/kokoro/` :
+   - `kokoro-v1.0.onnx` (~310 Mo, modèle Kokoro-82M, Apache-2.0) ;
+   - `voices-v1.0.bin` (~27 Mo, voix dont `ff_siwis`, CC-BY 4.0).
+   Chaque fichier est vérifié par **SHA-256** avant utilisation. En développement/test, les chemins peuvent être surchargés par `STORY_CREATOR_KOKORO_MODEL_PATH` et `STORY_CREATOR_KOKORO_VOICES_PATH`.
+2. Le profil « Narrateur local — Siwis (Kokoro, recommandée) » est proposé en premier dans l'assistant et les voix.
+3. La synthèse produit un WAV 24 kHz mono mis en cache dans `cache/tts/` (clé = hash texte + voix + paramètres).
 
 ![Voix locales](screenshots/03-reglages-voix.png)
 
-> Aucune clé API n'est nécessaire pour la voix locale. Incluez l'attribution CC-BY des voix SIWIS/MLS si vous redistribuez les audios générés (elle est aussi affichée dans Réglages → Voix et Licences).
+> Aucune clé API n'est nécessaire pour la voix locale. Incluez l'attribution CC-BY de la voix SIWIS si vous redistribuez les audios générés (elle est aussi rappelée dans Licences).
 
 ## 1.3 Fournisseurs IA (texte, images, TTS cloud de secours)
 
@@ -53,7 +49,7 @@ Ouvrir **Réglages → Fournisseurs IA**.
 2. Saisir la clé API de chaque fournisseur dans le champ **Clé API** puis cliquer **Enregistrer la clé**. Les clés sont stockées dans le **keyring du système d'exploitation** (Secret Service Linux, Keychain macOS, Credential Manager Windows), jamais dans SQLite, les manifests, les exports ZIP ou les logs.
 3. Cliquer **Tester la connexion** pour vérifier la clé et lister les modèles disponibles (FreeLLMAPI et OpenRouter ont répondu 448 et 547 modèles lors de la validation).
 4. Fallback développement uniquement : variables `STORY_CREATOR_API_KEY_FREELLMAPI` et `STORY_CREATOR_API_KEY_OPENROUTER` (ou `STORY_CREATOR_API_KEY_<ID_PROVIDER>`).
-5. Un fournisseur **TTS local (Piper)** (`local-piper`) est intégré et prioritaire pour la voix, sans clé API. Les fournisseurs cloud restent utilisables en secours si Piper échoue ou si vous choisissez un profil cloud.
+5. Un fournisseur **TTS local (Kokoro)** (`local-kokoro`, modèle `kokoro-82m`) est intégré et prioritaire pour la voix, sans clé API. Les fournisseurs cloud restent utilisables en secours si Kokoro échoue ou si vous choisissez un profil cloud.
 
 ![Fournisseurs](screenshots/02-reglages-fournisseurs.png)
 
@@ -79,13 +75,13 @@ Les autres réglages utiles se trouvent sur la même page :
   - macOS : `~/Library/Application Support/story-creator/` ;
   - Windows : `%APPDATA%\story-creator\` ;
   - web : dossier configuré côté serveur.
-- Il contient `story-creator.db` (SQLite), `projects/<id>/` (manifeste JSON + `media/`, `out/`, `cache/`), `models/piper/` (voix locales téléchargées) et les logs.
+- Il contient `story-creator.db` (SQLite), `projects/<id>/` (manifeste JSON + `media/`, `out/`, `cache/`), `models/kokoro/` (modèle Kokoro-82M et voix `ff_siwis` téléchargés) et les logs.
 - **Export projet** : bouton **Exporter** sur l'accueil (archive `.zip` avec `manifest.json` et `media/`). En desktop, dialogue natif `rfd` ; en web, téléchargement HTTP. Les clés API ne sont jamais incluses. Le lexique de prononciation fait partie du manifeste et survit à l'export/import ZIP.
 - **Sauvegarde** : dupliquer un projet depuis l'accueil ou exporter le ZIP avant une mise à jour majeure.
 
 ## 1.6 Licences et mises à jour
 
-- L'application est publiée sous **MIT** (`LICENSE`). Les sidecars **ffmpeg/ffprobe** (builds GPL) et **Piper** (GPL-3.0-or-later + espeak-ng) sont des processus séparés ; les voix sont CC-BY 4.0 (Siwis, MLS) ou CC0 (Gilles). Voir [docs/LICENSES.md](../LICENSES.md).
+- L'application est publiée sous **MIT** (`LICENSE`). Les sidecars **ffmpeg/ffprobe** (builds GPL) sont des processus séparés. Kokoro-82M et `kokoro-micro` sont Apache-2.0 ; la voix `ff_siwis` est CC-BY 4.0 (SIWIS). Voir [docs/LICENSES.md](../LICENSES.md).
 - **Mise à jour manuelle** (desktop) : Réglages → Mises à jour → « Vérifier les mises à jour ». L'application n'interroge pas le serveur au démarrage et vérifie la signature avant installation. La version web est mise à jour en déployant le nouveau serveur.
 
 ![Licences](screenshots/04-reglages-licences.png)

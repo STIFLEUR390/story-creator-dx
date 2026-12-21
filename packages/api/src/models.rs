@@ -199,7 +199,6 @@ impl H264Encoders {
 pub struct BinariesDiagnostic {
     pub ffmpeg: BinaryInfo,
     pub ffprobe: BinaryInfo,
-    pub piper: BinaryInfo,
     pub h264_encoders: Vec<String>,
     pub hardware_encoders: H264Encoders,
     pub ready: bool,

@@ -14,6 +14,8 @@ mod images;
 #[cfg(feature = "server")]
 mod jobs;
 #[cfg(feature = "server")]
+mod kokoro;
+#[cfg(feature = "server")]
 mod presets;
 #[cfg(feature = "server")]
 mod prompts;

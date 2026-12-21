@@ -45,7 +45,7 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 | rendu & QA | `render_*` | à porter |
 | publication manuelle | `publication_metadata_*`, `publication_metadata_generate` | à porter |
 | publication automatique | `social_accounts_*`, `publication_publish`, `publications_*` | à porter |
-| TTS local Piper / lexique | `local_tts_*`, `pronunciation_*` | à porter |
+| TTS local Kokoro / lexique | synthèse via `local-kokoro` (`media_synthesize_speech`), `local_tts_*` / `pronunciation_*` | Kokoro intégré ; catalogue/lexique à porter en DX-4 |
 | authentification | `auth_*` | à porter |
 | système desktop | `notification_*`, `update_*` | à porter (desktop) |
 
@@ -117,7 +117,6 @@ type JobLog = {
 type BinariesDiagnostic = {
   ffmpeg: BinaryInfo
   ffprobe: BinaryInfo
-  piper: BinaryInfo
   h264Encoders: string[]
   hardwareEncoders: {
     libx264: boolean
@@ -286,7 +285,7 @@ Les mutations de personnages/lieux/bible/style recalculent les `prompt_hash` des
 
 Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>-<slug>.mp4`, metadata JSON, probe et QA), `errors` par plateforme.
 
-## Voix locale Piper et lexique de prononciation
+## Voix locale Kokoro et lexique de prononciation
 
 | Server function | Arguments | Retour |
 | --- | --- | --- |
@@ -303,7 +302,7 @@ Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>
 | `pronunciation_lexicon_export` / `pronunciation_lexicon_export_file` | `projectId` / `projectId, destination` | JSON / chemin écrit |
 | `pronunciation_lexicon_import` | `projectId, json` | `Vec<PronunciationRule>` |
 
-Le provider intégré `local-piper` (priorité 0, `tts: true`) utilise ces voix via `tts`/`voice_generate_episode` sans clé API ; `voice_generate_episode` accepte `lineIds` pour une régénération ciblée. Le lexique est inclus dans `manifest.json` et les exports/imports ZIP de projet.
+Le provider intégré `local-kokoro` (priorité 0, `tts: true`, modèle `kokoro-82m`) utilise la voix française `ff_siwis` sans clé API via `media_synthesize_speech`/`voice_generate_episode` ; le modèle `kokoro-v1.0.onnx` (~325 Mo) et `voices-v1.0.bin` (~28 Mo) sont téléchargés au premier appel dans `models/kokoro/` (SHA-256 vérifié ; chemins surchargeables par `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH`). `voice_generate_episode` acceptera `lineIds` pour une régénération ciblée (DX-4). Le lexique sera inclus dans `manifest.json` et les exports/imports ZIP de projet.
 
 ## Publication réseaux sociaux
 

@@ -1,6 +1,6 @@
 # 2. Exemple complet : « Le Corbeau et le Renard »
 
-Cet exemple reprend la fable de Jean de La Fontaine, exécutée de bout en bout dans l'application desktop d'origine **v0.2.0** : import du texte, assistant, voix locale Piper, storyboard, images, sous-titres, rendu et QA. Les parcours sont conservés à l'identique dans le portage Dioxus 0.7.1 ; les captures d'écran proviennent encore de ce projet Tauri réel et seront actualisées après le portage de l'UI.
+Cet exemple reprend la fable de Jean de La Fontaine, exécutée de bout en bout dans l'application desktop d'origine **v0.2.0** : import du texte, assistant, voix locale Kokoro, storyboard, images, sous-titres, rendu et QA. Les parcours sont conservés à l'identique dans le portage Dioxus 0.7.1 ; les captures d'écran proviennent encore de ce projet Tauri réel et seront actualisées après le portage de l'UI.
 
 ## 2.1 Texte utilisé
 
@@ -47,7 +47,7 @@ Toutes les lignes, scènes, durées et locuteurs restent éditables et réordonn
 
 Dans la carte **Voix off de l'épisode** (section Storyboard par épisode), cliquer **Générer la voix off**.
 
-- 9 lignes générées avec **Piper / fr_FR-siwis-medium**, 0 échec ;
+- 9 lignes générées avec **Kokoro-82M / ff_siwis** (exemple v0.2.0 d’origine : Piper), 0 échec ;
 - durée totale de narration : **31,7 s** ;
 - fichiers canoniques `media/audio/01-01.wav` … `01-09.wav` ;
 - timings sous-titres calculés et affichés ligne par ligne ;
@@ -123,6 +123,6 @@ Pour un nouvel épisode, créez un nouveau projet avec **Nouveau projet** ou l'a
 ## 2.9 Ce que l'exemple démontre
 
 - Le parcours complet **texte → scénario → voix locale → storyboard → images → sous-titres → rendu multi-plateformes → QA** fonctionne dans l'application desktop, sans intervention CLI.
-- Le TTS local Piper permet une voix française stable **sans clé API et hors ligne**.
+- Le TTS local Kokoro-82M (`ff_siwis`) permet une voix française stable **sans clé API et hors ligne** une fois le modèle téléchargé.
 - Les 4 variantes sont rendues et validées automatiquement (31,7 s chacune, au-dessus de la cible minimale de 30 s).
 - Une relecture humaine du scénario reste nécessaire : le LLM a introduit deux incohérences de personnages sur cet exemple.

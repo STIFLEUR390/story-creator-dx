@@ -378,7 +378,7 @@ pub fn validate_setting_value(key: &str, value: &str) -> ApiResult<String> {
         ));
     }
     match key {
-        "ffmpeg_path" | "ffprobe_path" | "piper_path" => {
+        "ffmpeg_path" | "ffprobe_path" => {
             if value.trim().is_empty() {
                 Ok(String::new())
             } else {

@@ -2,7 +2,7 @@
 
 Application **local-first** pour transformer un conte ou un récit en épisodes vidéo courts au format vertical **9:16**, prêts pour TikTok, YouTube Shorts, Instagram Reels et Facebook Reels.
 
-**Stack cible** : Dioxus 0.7.1 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Piper (TTS local hors ligne).
+**Stack cible** : Dioxus 0.7.1 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Kokoro-82M (TTS local hors ligne intégré).
 
 > **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `packages/web`, `packages/desktop`, `packages/mobile`, `packages/api`) ; les fonctionnalités et la documentation décrivent la cible du portage. Le code de référence fonctionnel reste dans le dépôt Tauri tant que les crates n'ont pas été portées.
 
@@ -13,13 +13,13 @@ Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans
 - **Gestion multi-projets** (`/`) : jaquette, plateformes, statut d’avancement, recherche, archivage, duplication, suppression, import de texte (collé ou fichier `.txt`/`.md`), import/export ZIP.
 - **Assistant de création** (`/wizard`) : cadrage (plateforme, format/durée, style, animations, voix locale hors ligne par défaut ou cloud en secours, sous-titres, musique, estimations de coût/temps — 0 € pour le TTS local) → scénario → storyboard → génération voix/images/bande son → rendu, avec confirmation obligatoire avant chaque génération lourde.
 - **Moteur narratif** : bible projet (personnages, lieux, ton, époque, palette, style), découpage LLM en **plusieurs parties/épisodes** (règle : durée totale > 90 s ⇒ au moins 2 vidéos ; « Le Corbeau et le Renard » = 2 parties), scènes/lignes, édition manuelle, storyboard `ceil(durée / 3,6 s)` avec mapping scène → image → durée, prompts cohérents et regénération ciblée.
-- **Production média** : voix off ligne par ligne avec cache/reprise/timings — **TTS local Piper hors ligne** (voix FR téléchargeables à la demande dans Réglages → Voix, vérifiées SHA-256, sans clé API) et fournisseurs cloud en secours —, **lexique de prononciation par projet** (réécritures orthographiques / IPA appliquées au moteur seul, aperçu par ligne, import/export JSON, regénération ciblée), génération d’images par lots de 3 avec cache et retries, bibliothèque locale (favoris, aperçu, remplacement, suppression sûre), bande son (nappe synthétique ou musique importée, ducking, loudnorm -16 LUFS), planches contact et revue visuelle.
+- **Production média** : voix off ligne par ligne avec cache/reprise/timings — **TTS local Kokoro hors ligne** (Kokoro-82M + voix `ff_siwis`, téléchargés à la demande dans `models/kokoro/`, vérifiés SHA-256, sans clé API) et fournisseurs cloud en secours —, **lexique de prononciation par projet** (réécritures orthographiques / IPA appliquées au moteur seul, aperçu par ligne, import/export JSON, regénération ciblée), génération d’images par lots de 3 avec cache et retries, bibliothèque locale (favoris, aperçu, remplacement, suppression sûre), bande son (nappe synthétique ou musique importée, ducking, loudnorm -16 LUFS), planches contact et revue visuelle.
 - **Sous-titres ASS** : style par projet (police, taille, contour, couleurs, marges), safe zones par plateforme, découpage automatique, templates base / surlignage / kinétique, overlays titre/CTA.
 - **Studio & rendu** (`/studio`, écran unique de production) : bible, médias, scénario, édition visuelle des plans avec vignettes, narration/sous-titres par plan, aperçu audio par ligne, aperçu vidéo ffmpeg, regénération/remplacement d’images, transitions/animations, bande son, file de jobs avec progression, logs, annulation effective (arrêt du process ffmpeg et suppression du fichier partiel) et reprise.
 - **Exports plateformes** : TikTok, YouTube Shorts, Instagram Reels et Facebook Reels en 1080×1920, 30 fps, H.264/AAC 48 kHz, ~8 Mb/s, `faststart`, 30–90 s ; variantes multiples par épisode et par partie.
 - **Métadonnées & publication** : titre, description/caption, tags/hashtags et mention IA proposés par épisode/plateforme, éditables et copiables pour publication manuelle (export JSON), et **publication automatique en un clic** via des APIs sociales configurables dans Réglages (treg MCP, Postiz ou APIs TikTok/YouTube/Instagram/Facebook directes ; URL, comptes et clés/OAuth modifiables, secrets dans le keyring).
 - **QA automatique** : ffprobe (dimensions, fps, codecs, bitrate, faststart, durée), 3 frames clés, détection de plans noirs, images figées et silences, safe zones, durées de plans, marqueurs de revue ; erreurs bloquantes et avertissements dans l’UI.
-- **Réglages complets** (`/settings`) : fournisseurs IA et clés masquées, styles, voix locales téléchargeables (Piper, progression/annulation/reprise) et profils cloud, plateformes/animations, langue et thème, diagnostics ffmpeg/ffprobe + espace disque/permissions, échantillons chat/image/TTS avec aperçu, notifications système, mises à jour manuelles, page À propos/Licences.
+- **Réglages complets** (`/settings`) : fournisseurs IA et clés masquées, styles, voix locale Kokoro (`ff_siwis`) et profils cloud, plateformes/animations, langue et thème, diagnostics ffmpeg/ffprobe + espace disque/permissions, échantillons chat/image/TTS avec aperçu, notifications système, mises à jour manuelles, page À propos/Licences.
 - **Multi-plateformes** : le même code UI Rust (`packages/ui`) et la même API de server functions (`packages/api`) alimentent le desktop (`packages/desktop`) et le web (`packages/web`, Axum côté serveur) ; `packages/mobile` est réservé pour plus tard.
 - **Desktop** : instance unique, dialogues natifs (texte, média, musique, ZIP, binaires), notifications système, mises à jour signées **manuelles uniquement**, encodage H.264 matériel sondé avec repli logiciel.
 
@@ -38,7 +38,7 @@ story-creator-dx/
 ```
 
 - Les appels front → backend passent par des **server functions Dioxus** (`#[post("/api/...")]` / `#[get]`, `#[server]`), pas par des commandes Tauri ni `invoke`.
-- Le backend (`packages/api`, feature `server`) tourne côté serveur/desktop et accède à SQLite, aux fichiers et aux processus ffmpeg/Piper.
+- Le backend (`packages/api`, feature `server`) tourne côté serveur/desktop et accède à SQLite, aux fichiers, aux processus ffmpeg/ffprobe et au moteur Kokoro embarqué (ONNX Runtime).
 - Le desktop embarque la même UI que le web ; le web permet un futur déploiement serveur (auto-hébergé) sans réécrire le métier.
 - Les API propres au desktop (dialogues, notifications, single-instance, mises à jour) vivent dans `packages/desktop`, jamais dans `ui` ni `api` partagés.
 
@@ -54,7 +54,7 @@ story-creator-dx/
     libayatana-appindicator3-dev librsvg2-dev patchelf
   ```
 
-- `ffmpeg`/`ffprobe` et `piper` : sidecars attendus à côté de l'exécutable ou configurés dans Réglages → Diagnostic / `PATH` (le script de téléchargement `scripts/fetch-ffmpeg` du projet Tauri sera porté dans le workspace).
+- `ffmpeg`/`ffprobe` : sidecars attendus à côté de l'exécutable ou configurés dans Réglages → Diagnostic / `PATH` (le script de téléchargement `scripts/fetch-ffmpeg` du projet Tauri sera porté dans le workspace). Kokoro n'a pas de binaire externe : le modèle et les voix sont téléchargés à la demande dans `models/kokoro/`.
 
 ## Installation et lancement
 
@@ -150,8 +150,8 @@ Le dossier [`prototype/`](prototype/) contient le prototype React/Vite fourni co
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture Dioxus, modèle de données, stockage, jobs, rendu, sécurité.
 - [docs/API.md](docs/API.md) — contrat des server functions Dioxus (erreurs, endpoints, types).
 - [docs/ROADMAP.md](docs/ROADMAP.md) — phases du portage et tâches détaillées.
-- [docs/LICENSES.md](docs/LICENSES.md) — licence MIT, sidecars Piper/ffmpeg, voix CC-BY/CC0 et dépendances.
-- [docs/TTS_OFFLINE.md](docs/TTS_OFFLINE.md) — benchmark et choix du TTS local (Piper siwis), prononciation.
+- [docs/LICENSES.md](docs/LICENSES.md) — licence MIT, Kokoro-82M/voix SIWIS CC-BY 4.0, sidecars ffmpeg et dépendances.
+- [docs/TTS_OFFLINE.md](docs/TTS_OFFLINE.md) — choix du TTS local Kokoro-82M, licences et prononciation.
 - [docs/LOGO.md](docs/LOGO.md) — pipeline du logo et des icônes.
 - [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) — audit sécurité et risques résiduels (cible Dioxus).
 - [docs/E2E_DESKTOP.md](docs/E2E_DESKTOP.md) — validation E2E desktop avec vraies clés.
@@ -183,7 +183,7 @@ packages/api/                 backend Rust exécuté côté serveur/desktop
 │   └── api/                  server functions par domaine (projects, jobs, settings, providers,
 │                             media, storyboard, render, notifications, updater, etc.)
 packages/desktop/             entrée desktop : fenêtre Dioxus, dialogues rfd, notifications, single-instance,
-                              mise à jour manuelle, ffmpeg/Piper sidecars
+                              mise à jour manuelle, ffmpeg sidecars, Kokoro TTS intégré
 packages/web/                 entrée web : wasm + serveur Axum exposant packages/api
 packages/mobile/              entrée mobile (réserve)
 docs/                         documentation adaptée au portage
@@ -210,7 +210,7 @@ dx check --web --package web
 dx check --desktop --package desktop
 ```
 
-- Suite Rust cible : tests par module (migrations, stockage/export/import, jobs/annulation effective, binaires, providers/fallback/genai, presets/prompts, TTS cloud et local Piper factice, lexique de prononciation, téléchargement/reprise/hash des voix, images, bible, scénario, storyboard, voix off cache/reprise, bibliothèque, lots d’images, mixage audio, revue, plateformes/animations, ASS/safe zones, golden render + 4 plateformes 1080×1920 + QA étendue + aperçu, sécurité, archivage/overview).
+- Suite Rust cible : tests par module (migrations, stockage/export/import, jobs/annulation effective, binaires, providers/fallback/genai, presets/prompts, TTS cloud et Kokoro local, lexique de prononciation, téléchargement/reprise/hash des voix, images, bible, scénario, storyboard, voix off cache/reprise, bibliothèque, lots d’images, mixage audio, revue, plateformes/animations, ASS/safe zones, golden render + 4 plateformes 1080×1920 + QA étendue + aperçu, sécurité, archivage/overview).
 - Smoke tests réels optionnels (ignorés par défaut) :
 
   ```bash
@@ -225,7 +225,7 @@ dx check --desktop --package desktop
 - Validation centralisée des chemins/URLs/archives et protection SSRF/DNS côté serveur ; les server functions sont le seul point d'entrée public et valident toutes leurs entrées.
 - Desktop : WebView locale et serveur local non exposé sur le réseau ; le login/mot de passe par défaut protège l’accès et est modifiable dans Réglages → Compte. Côté web (hébergé sur Dokploy), l’exposition réseau s’appuie sur cette authentification et doit ajouter limitation de débit et HTTPS (voir [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)).
 - Pas de STT/Whisper embarqué : les timings de sous-titres viennent des lignes TTS.
-- TTS hors ligne : Piper (sidecar GPL) + voix FR CC-BY/CC0 téléchargées à la demande ; le binaire `piper` doit être installé ou configuré (`piper_path` / `STORY_CREATOR_PIPER_PATH`).
+- TTS hors ligne : Kokoro-82M (`kokoro-micro` + ONNX Runtime) et voix `ff_siwis` (CC-BY 4.0 SIWIS) téléchargés à la demande dans `models/kokoro/` (SHA-256 vérifié) ; aucun binaire TTS externe ni clé API. Le premier appel télécharge ~354 Mo de modèle/voix.
 - L’annulation d’un job de rendu arrête le processus ffmpeg (SIGTERM puis SIGKILL) et supprime le MP4 partiel ; les autres jobs restent coopératifs.
 - La détection de filigrane QA s’appuie sur les marqueurs de revue visuelle, pas sur de la vision par ordinateur.
 - La résolution DNS est contrôlée avant requête mais `reqwest` résout à nouveau (risque résiduel de rebinding DNS).

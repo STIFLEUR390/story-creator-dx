@@ -89,7 +89,7 @@ function defaultProject(input: Partial<Project> & { title: string }): Project {
     bible: input.bible ?? { personnages: [], lieux: [], ton: '', epoque: '', palette: '', style: '' },
     episodes: input.episodes ?? [],
     settings: input.settings ?? {
-      voice: 'Piper FR — Lora', style: 'Peinture africaine cinématographique', subtitleTemplate: 'surlignage',
+      voice: 'Kokoro FR — Siwis', style: 'Peinture africaine cinématographique', subtitleTemplate: 'surlignage',
       animations: ['kenburns'], music: 'Nappe synthétique douce', width: 1080, height: 1920, fps: 30, voiceMode: 'local',
     },
   };

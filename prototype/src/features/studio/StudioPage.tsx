@@ -217,7 +217,7 @@ export function StudioPage() {
                   <Field label="Ducking de la musique sous la voix" htmlFor="ducking" hint={`${settings.duckingDb ?? -18} dB pendant la narration`}>
                     <input id="ducking" type="range" min={-30} max={-6} value={Number(settings.duckingDb ?? -18)} onChange={(e) => updateSetting('duckingDb', Number(e.target.value))} className="w-full accent-[var(--accent)]" />
                   </Field>
-                  <div className="panel-flat"><span className="section-title">Chaîne simulée</span><ol className="list-inside list-decimal text-xs text-[var(--text-soft)]"><li>Voix Piper locale</li><li>Ducking automatique</li><li>Loudnorm -16 LUFS</li><li>Mixage AAC 192 kb/s</li></ol></div>
+                  <div className="panel-flat"><span className="section-title">Chaîne simulée</span><ol className="list-inside list-decimal text-xs text-[var(--text-soft)]"><li>Voix Kokoro locale</li><li>Ducking automatique</li><li>Loudnorm -16 LUFS</li><li>Mixage AAC 192 kb/s</li></ol></div>
                 </div>
               )}
               {tab === 'qa' && <QaPanel project={project} episode={episode} />}

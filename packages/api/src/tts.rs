@@ -269,9 +269,6 @@ pub async fn synthesize_speech(
 
     let mut plans = Vec::new();
     for (index, provider) in candidates.into_iter().enumerate() {
-        if provider.kind == "local-piper" {
-            continue;
-        }
         let is_preferred = Some(provider.id.as_str()) == preferred_id.as_deref()
             || (preferred_id.is_none() && index == 0);
         let model = if is_preferred {
@@ -284,11 +281,13 @@ pub async fn synthesize_speech(
         let Some(model) = model else {
             continue;
         };
-        let plan_voice = if provider.kind == "local-piper" {
-            match &voice {
-                Some(value) => Some(value.clone()),
-                None => continue,
-            }
+        let plan_voice = if provider.kind == "local-kokoro" {
+            Some(
+                voice
+                    .clone()
+                    .filter(|value| !value.trim().is_empty())
+                    .unwrap_or_else(|| crate::kokoro::DEFAULT_VOICE.to_string()),
+            )
         } else if provider.kind == "openrouter" {
             voice
                 .as_ref()
@@ -300,7 +299,7 @@ pub async fn synthesize_speech(
                 None => continue,
             }
         };
-        let plan_format = if provider.kind == "local-piper" {
+        let plan_format = if provider.kind == "local-kokoro" {
             "wav".to_string()
         } else {
             format.clone()
@@ -342,7 +341,7 @@ pub async fn synthesize_speech(
                 let connection = db
                     .lock()
                     .map_err(|_| ApiError::internal("Database lock poisoned"))?;
-                binaries::probe_audio_duration_ms(&connection, &cached_path, &format)?
+                binaries::probe_audio_duration_ms(&connection, &cached_path, &plan.format)?
             };
             let bytes = std::fs::metadata(&cached_path)?.len() as usize;
             let file_name = cached_path
@@ -372,6 +371,61 @@ pub async fn synthesize_speech(
     let mut last_error: Option<ApiError> = None;
 
     for plan in &plans {
+        if plan.provider.kind == "local-kokoro" {
+            let voice = plan
+                .voice
+                .clone()
+                .unwrap_or_else(|| crate::kokoro::DEFAULT_VOICE.to_string());
+            std::fs::create_dir_all(&cache_dir)?;
+            let file_name = format!("{}.{}", plan.key, plan.format);
+            let target = cache_dir.join(&file_name);
+            let temp = cache_dir.join(format!("{}.part.wav", plan.key));
+            let _ = std::fs::remove_file(&temp);
+            if let Err(error) =
+                crate::kokoro::synthesize_to_file(paths, &text, &voice, speed.unwrap_or(1.0), &temp)
+                    .await
+            {
+                let _ = std::fs::remove_file(&temp);
+                attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
+                last_error = Some(error);
+                continue;
+            }
+            if let Err(error) = std::fs::rename(&temp, &target) {
+                let _ = std::fs::remove_file(&temp);
+                attempt_errors.push(format!("{}: {error}", plan.provider.id));
+                last_error = Some(ApiError::internal(format!("Cache audio local: {error}")));
+                continue;
+            }
+            let duration_ms = {
+                let connection = db
+                    .lock()
+                    .map_err(|_| ApiError::internal("Database lock poisoned"))?;
+                match binaries::probe_audio_duration_ms(&connection, &target, &plan.format) {
+                    Ok(duration) => duration,
+                    Err(error) => {
+                        let _ = std::fs::remove_file(&target);
+                        return Err(error);
+                    }
+                }
+            };
+            let bytes = std::fs::metadata(&target)?.len() as usize;
+            return Ok(TtsSynthesizeResult {
+                provider_id: plan.provider.id.clone(),
+                model: plan.model.clone(),
+                voice,
+                format: plan.format.clone(),
+                path: target.to_string_lossy().to_string(),
+                relative_path: paths.cache_relative_path(
+                    input.project_id.as_deref(),
+                    "tts",
+                    &file_name,
+                ),
+                duration_ms,
+                bytes,
+                cached: false,
+                cache_key: plan.key.clone(),
+            });
+        }
         let api_key = match secrets::require_api_key(&plan.provider.id) {
             Ok(key) => key,
             Err(error) => {
@@ -795,5 +849,39 @@ mod tests {
         .unwrap_err();
         assert_eq!(error.code, "VALIDATION_ERROR");
         let _ = json!({});
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "requires Kokoro model files in STORY_CREATOR_KOKORO_MODEL_PATH / STORY_CREATOR_KOKORO_VOICES_PATH"]
+    async fn real_kokoro_synthesis_writes_wav_and_cache() {
+        let dir = tempdir().unwrap();
+        let paths = StoragePaths::new(dir.path().join("app-data"));
+        let connection = open_database(&paths.db_path).unwrap();
+        let ffprobe = fake_ffprobe(dir.path());
+        write_setting(&connection, "ffprobe_path", ffprobe.to_str().unwrap()).unwrap();
+        let db = Arc::new(Mutex::new(connection));
+        let client = reqwest::Client::new();
+        let input = TtsSynthesizeInput {
+            provider_id: Some("local-kokoro".into()),
+            voice_profile_id: Some("voice-preset-local-kokoro".into()),
+            text: "Bonjour, ceci est un test du moteur Kokoro local.".into(),
+            ..Default::default()
+        };
+        let first = synthesize_speech(Arc::clone(&db), &paths, &client, input.clone(), 1)
+            .await
+            .unwrap();
+        assert!(!first.cached);
+        assert_eq!(first.provider_id, "local-kokoro");
+        assert_eq!(first.voice, "ff_siwis");
+        assert_eq!(first.format, "wav");
+        assert!(first.bytes > 10_000);
+        assert!(std::path::Path::new(&first.path).is_file());
+
+        let second = synthesize_speech(Arc::clone(&db), &paths, &client, input, 1)
+            .await
+            .unwrap();
+        assert!(second.cached);
+        assert_eq!(second.path, first.path);
     }
 }

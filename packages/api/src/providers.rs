@@ -101,10 +101,10 @@ fn validate_kind(value: Option<&str>) -> ApiResult<String> {
     let kind = value.unwrap_or("openai-compatible").trim().to_lowercase();
     if !matches!(
         kind.as_str(),
-        "openai-compatible" | "openrouter" | "local-piper"
+        "openai-compatible" | "openrouter" | "local-kokoro"
     ) {
         return Err(ApiError::validation(
-            "Type de provider inconnu (attendu: openai-compatible, openrouter ou local-piper)",
+            "Type de provider inconnu (attendu: openai-compatible, openrouter ou local-kokoro)",
         ));
     }
     Ok(kind)
@@ -182,8 +182,8 @@ pub fn create_provider(
     };
     let name = validate_provider_name(&input.name)?;
     let kind = validate_kind(input.kind.as_deref())?;
-    let base_url = if kind == "local-piper" {
-        "local://piper".to_string()
+    let base_url = if kind == "local-kokoro" {
+        "local://kokoro".to_string()
     } else {
         validate_base_url(&input.base_url)?
     };
@@ -242,8 +242,8 @@ pub fn update_provider(
         Some(value) => validate_kind(Some(&value))?,
         None => current.kind,
     };
-    let base_url = if kind == "local-piper" {
-        "local://piper".to_string()
+    let base_url = if kind == "local-kokoro" {
+        "local://kokoro".to_string()
     } else {
         match input.base_url {
             Some(value) => validate_base_url(&value)?,
@@ -302,11 +302,11 @@ pub fn reset_default_providers(connection: &Connection) -> ApiResult<Vec<Provide
     connection.execute("UPDATE provider_configs SET is_default = 0", [])?;
     let defaults = [
         (
-            "local-piper",
-            "TTS local (Piper)",
-            "local://piper",
-            "local-piper",
-            r#"{"text":[],"image":[],"tts":["piper"]}"#,
+            "local-kokoro",
+            "TTS local (Kokoro)",
+            "local://kokoro",
+            "local-kokoro",
+            r#"{"text":[],"image":[],"tts":["kokoro-82m"]}"#,
             r#"{"text":false,"image":false,"tts":true,"vision":false}"#,
             0i64,
             0i64,
@@ -500,7 +500,7 @@ pub async fn test_provider_connection(
         tts: validate_model_list(&provider.models.tts, &[]),
     };
 
-    if provider.kind == "local-piper" {
+    if provider.kind == "local-kokoro" {
         let catalog = provider.models.tts.clone();
         let validation = ProviderModelValidation {
             text: validate_model_list(&provider.models.text, &catalog),
@@ -512,7 +512,7 @@ pub async fn test_provider_connection(
             provider_id: provider.id.clone(),
             status: None,
             latency_ms: started.elapsed().as_millis() as u64,
-            message: "TTS local Piper (hors ligne, sans clé API)".to_string(),
+            message: "TTS local Kokoro (hors ligne, sans clé API)".to_string(),
             models_count: catalog.len(),
             available_models: catalog,
             validation,

@@ -57,7 +57,7 @@ Règle : aucun composant n'appelle une server function directement ; il passe pa
 | `voice.rs` | Orchestration voix off ligne par ligne (`<ep>-<NN>.wav`), cache/reprise par signature, timings sous-titres. |
 | `library.rs` | Bibliothèque médias locale : import, favoris, aperçu, suppression sûre, remplacement d'image de plan/scène. |
 | `production.rs` | Génération d'images du storyboard par lots de 3, noms canoniques `<ep>-<NN>.png`, reprise des manquantes, timeout/retries. |
-| `local_tts.rs` | TTS local Piper : catalogue FR (siwis/mls/gilles, licences, URL, SHA-256), téléchargement reprenable, synthèse WAV sans clé API. |
+| `kokoro.rs` | TTS local Kokoro-82M (`kokoro-micro` + ONNX Runtime) : modèle/voix téléchargés et vérifiés SHA-256 dans `models/kokoro/`, cache moteur, synthèse WAV 24 kHz sans clé API. |
 | `pronunciation.rs` | Lexique de prononciation par projet (règles orthographiques/IPA), détection de candidats, import/export JSON, application à la synthèse seule. |
 | `soundtrack.rs` | Nappe synthétique ffmpeg (drone + bruit rose filtré), musique importée boucle/coupure, ducking, loudnorm deux passes -16 LUFS, aperçu/mix. |
 | `review.rs` | Planche contact ffmpeg par épisode (grille + mapping cellules) et statuts/marqueurs de revue visuelle. |
@@ -78,7 +78,7 @@ Les server functions sont le seul point d'entrée du backend : elles valident le
 
 | Crate | Rôle |
 | --- | --- |
-| `desktop` | Entrée `dioxus::launch`, configuration de fenêtre, serveur fullstack embarqué, dialogues natifs (`rfd`), notifications système, instance unique, mises à jour manuelles, sidecars ffmpeg/Piper. |
+| `desktop` | Entrée `dioxus::launch`, configuration de fenêtre, serveur fullstack embarqué, dialogues natifs (`rfd`), notifications système, instance unique, mises à jour manuelles, sidecars ffmpeg/ffprobe. |
 | `web` | Entrée wasm `dioxus::launch` ; le serveur Axum (feature `server`) héberge `packages/api` et sert le front hydraté. |
 | `mobile` | Entrée mobile réservée ; réutilisera `ui` + `api` sans dépendance desktop. |
 
@@ -120,7 +120,7 @@ Côté desktop, tout est sous le dossier app data de l'utilisateur (crate `direc
 │       │   └── audio/          # voix off, musique (WAV, MP3…)
 │       ├── out/                # vidéos rendues et sous-titres
 │       └── cache/              # fichiers temporaires régénérables
-└── models/piper/               # voix locales Piper téléchargées
+└── models/kokoro/             # modèle Kokoro-82M et voix ff_siwis téléchargés
 ```
 
 Exemples : Linux `~/.local/share/story-creator/`, macOS `~/Library/Application Support/story-creator/`, Windows `%APPDATA%\story-creator\`. En version web, le dossier de données est configuré côté serveur (même schéma).
@@ -219,7 +219,7 @@ settings (clé/valeur globale)
 
 1. **Projet** : l'utilisateur crée un projet (ou importe une archive). SQLite stocke les métadonnées, le dossier projet et `manifest.json` sont créés.
 2. **Scénario** : via `genai`, le texte source est découpé en épisodes, scènes et lignes ; les lignes et prompts sont persistés dans SQLite. La bible projet (personnages, lieux, style) enrichit les prompts.
-3. **Voix off** : pour chaque ligne, appel TTS (Piper local ou cloud compatible OpenAI), fichier audio écrit dans `media/audio/`, asset créé, durée exacte mesurée par ffprobe, cache par hash pour ne regénérer que le modifié.
+3. **Voix off** : pour chaque ligne, appel TTS (Kokoro local ou cloud compatible OpenAI), fichier audio écrit dans `media/audio/`, asset créé, durée exacte mesurée par ffprobe, cache par hash pour ne regénérer que le modifié.
 4. **Images** : le storyboard calcule les images par durée audio, génère les prompts (style + description + contraintes) et appelle l'API d'images ; fichiers dans `media/img/`, assets créés.
 5. **Montage** : génération des sous-titres ASS, concaténation/animations ffmpeg avec la voix et la musique, sortie dans `out/` (1080×1920, H.264 + AAC, faststart).
 6. **Rendu & export** : chaque rendu est un job persistant (`queued` → `running` → `done`/`error`/`cancelled`) avec progression/logs exposés à l'UI ; le résultat pointe vers le fichier de sortie. Export zip du projet disponible pour sauvegarde/portabilité.
@@ -261,7 +261,7 @@ Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-f
 
 ## 7. Fournisseurs IA, clés et médias
 
-- **Profils fournisseurs** : `provider_configs` stocke `id`, `name`, `base_url`, `kind` (`openai-compatible` ou `openrouter`), `models_json` (listes `text`/`image`/`tts`), `capabilities_json`, `priority`, `enabled`, `is_default`. **Aucune URL d’API ni aucun modèle n’est figé** : les valeurs seedées (`freellmapi` : `https://ia-freellmapi.applix.fr/v1`, modèle `auto`, priorité 10 ; `openrouter` : `https://openrouter.ai/api/v1`, `openrouter/auto`, priorité 20) sont les défauts initiaux, et tous les champs sont modifiables dans Réglages → Fournisseurs IA (`provider_update`) : URL de base, modèles texte/image/TTS, priorité, activation, clé. Un bouton Réinitialiser restaure les défauts ; on peut créer/supprimer des profils OpenAI-compatibles. Un projet peut fixer son provider via `projects.provider_id` ; l'ordre effectif est : provider préféré (requête/projet) puis providers activés par priorité croissante.
+- **Profils fournisseurs** : `provider_configs` stocke `id`, `name`, `base_url`, `kind` (`openai-compatible` ou `openrouter`), `models_json` (listes `text`/`image`/`tts`), `capabilities_json`, `priority`, `enabled`, `is_default`. **Aucune URL d’API ni aucun modèle n’est figé** : les valeurs seedées (`freellmapi` : `https://ia-freellmapi.applix.fr/v1`, modèle `auto`, priorité 10 ; `openrouter` : `https://openrouter.ai/api/v1`, `openrouter/auto`, priorité 20 ; provider local `local-kokoro` prioritaire pour le TTS) sont les défauts initiaux, et tous les champs sont modifiables dans Réglages → Fournisseurs IA (`provider_update`) : URL de base, modèles texte/image/TTS, priorité, activation, clé. Un bouton Réinitialiser restaure les défauts ; on peut créer/supprimer des profils OpenAI-compatibles. Un projet peut fixer son provider via `projects.provider_id` ; l'ordre effectif est : provider préféré (requête/projet) puis providers activés par priorité croissante.
 - **Texte** : crate `genai` avec `ServiceTargetResolver` qui redirige chaque appel vers l'endpoint OpenAI-compatible du profil (adaptateur `OpenAI`), avec clé lue au moment de l'appel. Support des sorties structurées JSON via `JsonSchemaSpec` et fallback automatique sur le provider suivant en cas d'échec.
 - **Clés API** : `secrets.rs` utilise le keyring OS (service `story-creator`, entrée = id provider). Fallback dev : `STORY_CREATOR_API_KEY_<ID_PROVIDER>` (non alphanumériques → `_`). Aucun cache ; suppression keyring effective immédiatement. Les réponses API n'exposent que `hasApiKey`/`apiKeySource` ; le front masque les champs sensibles dans le DebugPanel.
 - **Images** : adaptateur OpenRouter `POST /images` (`aspect_ratio`, `resolution`, `response_format`, `input_references`) et adaptateur standard `POST /images/generations` (`size`, `response_format`, champ `image` pour les références). Lot jusqu'à 50 prompts, concurrence 3, retries/backoff sur 408/425/429/5xx et erreurs réseau, pas de retry sur 402, timeout 180 s, sauvegarde immédiate dans `cache/img` (projet ou app data), réutilisation du cache par hash (reprise des échecs).
@@ -325,7 +325,7 @@ Bonnes pratiques appliquées : validation aux frontières (server functions), an
 
 - **Surface d'entrée** : toutes les server functions valident leurs arguments ; côté web, l'application Axum définit une CSP stricte (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`) et ne sert que l'origine de l'application. Le desktop n'expose pas le serveur local sur le réseau (loopback uniquement). Une exposition web publique devra ajouter authentification, HTTPS et limitation de débit (voir [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
 - **Validation Rust centrale (`security.rs`)** : identifiants `[A-Za-z0-9_-]` bornés, chemins relatifs sans `..`/absolu/backslash limités aux racines `media`/`out` avec vérification de containment canonique (anti-symlink), lecture de fichiers plafonnée, clés/valeurs de réglages validées (secrets refusés en clair, binaires exécutables uniquement), polices et couleurs ASS assainies contre l'injection de lignes de style.
-- **Réseau / SSRF** : URLs providers et téléchargements d'images validées (http(s) uniquement, pas d'identifiants, blocage loopback/privé/link-local/métadonnées/CGNAT/IPv6 ULA, hôtes `.local`/`.internal`), résolution DNS contrôlée avant requête, redirections limitées à la même origine (sauf URLs fixes du catalogue Piper), téléchargement d'images distant en HTTPS uniquement, data URI limitées aux images et à 8 Mo.
+- **Réseau / SSRF** : URLs providers et téléchargements d'images validées (http(s) uniquement, pas d'identifiants, blocage loopback/privé/link-local/métadonnées/CGNAT/IPv6 ULA, hôtes `.local`/`.internal`), résolution DNS contrôlée avant requête, redirections limitées à la même origine (sauf URLs GitHub fixes vérifiées SHA-256 du modèle Kokoro), téléchargement d'images distant en HTTPS uniquement, data URI limitées aux images et à 8 Mo.
 - **Import de projets** : archive bornée (10 000 entrées, 5 Mo de manifeste, 200 Mo/fichier, 500 Mo décompressés), liens symboliques refusés, seules les entrées `media/` sont extraites, chemins d'assets du manifeste revalidés, styles d'animation filtrés sur listes blanches avant ffmpeg, rollback/suppression du dossier en cas d'échec.
 - **Médias et processus** : lecture limitée et containment vérifié pour aperçu/suppression ; chemins binaires ffmpeg/ffprobe validés comme fichiers exécutables ; `Command::new` toujours appelé avec arguments séparés (aucun shell).
 - **Secrets** : aucune clé API ni jeton OAuth social dans SQLite, les manifests ou les exports ; clés et tokens dans le keyring OS, fallback env documenté, redaction des arguments sensibles dans `api_client`/DebugPanel, aucune télémétrie réseau hors providers/APIs configurés. Les URLs de publication et endpoints sont validés comme les URLs providers (SSRF) et configurables dans Réglages.
@@ -333,7 +333,7 @@ Bonnes pratiques appliquées : validation aux frontières (server functions), an
 
 ## 8 bis. Hébergement web (Dokploy) et tests navigateur
 
-- La cible **web** (`packages/web`, feature `server`) est destinée à être déployée sur **Dokploy** (via le MCP `dokploy-applix`) : conteneur/Dockerfile Rust multi-stage construisant le front wasm + serveur Axum, volume persistant pour SQLite/médias, variables `STORY_CREATOR_DATA_DIR`, identifiants/secret de session, ffmpeg/ffprobe/Piper ou Kokoro côté serveur, domaine HTTPS généré/validé via Dokploy.
+- La cible **web** (`packages/web`, feature `server`) est destinée à être déployée sur **Dokploy** (via le MCP `dokploy-applix`) : conteneur/Dockerfile Rust multi-stage construisant le front wasm + serveur Axum, volume persistant pour SQLite/médias, variables `STORY_CREATOR_DATA_DIR`, identifiants/secret de session, ffmpeg/ffprobe côté serveur, Kokoro embarqué dans le binaire, domaine HTTPS généré/validé via Dokploy.
 - Les parcours de test de l’app hébergée sont exécutés avec **`agent-browser`** : connexion avec les identifiants par défaut (ou modifiés), navigation `/`, `/wizard`, `/studio`, `/settings`, vérifications d’erreurs console/réseau et captures. En local, même approche sur `http://127.0.0.1:8123`.
 - Le détail de l’application Dokploy (id/environnement/URL) est à compléter dans `AGENTS.md` une fois créée (tâche DX-8).
 

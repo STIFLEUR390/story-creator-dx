@@ -8,7 +8,7 @@ Ce guide est illustré par un exemple complet et réel : **« Le Corbeau et le R
 
 ## Sommaire
 
-1. [Installation et configuration](01-installation-et-configuration.md) — prérequis, installation AppImage/RPM, fournisseurs IA, voix locales Piper, réglages et sauvegardes.
+1. [Installation et configuration](01-installation-et-configuration.md) — prérequis, installation AppImage/RPM, fournisseurs IA, voix locale Kokoro, réglages et sauvegardes.
 2. [Exemple complet : Le Corbeau et le Renard](02-exemple-corbeau-et-renard.md) — parcours pas à pas avec captures d'écran : assistant, scénario, storyboard, images, voix, sous-titres, rendu et QA.
 3. [Lexique de prononciation](03-lexique-prononciation.md) — corriger la prononciation des noms propres, sigles et homographes sans modifier les sous-titres.
 4. [Éléments à prendre en compte et limites](04-limites-et-non-fonctionnalites.md) — ce que l'application fait, ce qu'elle ne fait pas, coûts, confidentialité et pièges à éviter.
@@ -17,8 +17,8 @@ Ce guide est illustré par un exemple complet et réel : **« Le Corbeau et le R
 ## En bref
 
 - **Local-first** : projets, médias et rendus restent sur votre machine (SQLite + fichiers dans le dossier de données de l'application).
-- **Rendu local** : ffmpeg/ffprobe (et Piper en desktop) sont fournis en sidecars côté desktop ; en version web, ils sont installés sur le serveur. Aucune installation système de ffmpeg n'est nécessaire pour l'utilisateur desktop.
-- **Voix** : Piper local hors ligne (voix françaises téléchargeables gratuitement) ou fournisseur cloud compatible OpenAI en secours.
+- **Rendu local** : ffmpeg/ffprobe sont fournis en sidecars côté desktop ; en version web, ils sont installés sur le serveur. Aucune installation système de ffmpeg n'est nécessaire pour l'utilisateur desktop.
+- **Voix** : Kokoro-82M local hors ligne intégré (voix française `ff_siwis`, modèle/voix téléchargés au premier usage) ou fournisseur cloud compatible OpenAI en secours.
 - **Images et texte** : fournisseurs IA configurables (FreeLLMAPI, OpenRouter ou tout endpoint compatible OpenAI).
 - **Sortie** : MP4 1080×1920, 30 fps, H.264/AAC, faststart, variantes TikTok / YouTube Shorts / Instagram Reels / Facebook Reels avec QA automatique.
 

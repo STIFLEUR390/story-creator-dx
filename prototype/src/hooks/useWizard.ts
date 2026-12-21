@@ -46,7 +46,7 @@ export function useWizard(initialSource = '', initialProject?: Project) {
       coverColor: '#4b8f8c',
       status: 'draft',
       settings: {
-        voice: config.voiceMode === 'local' ? 'Piper FR — Lora' : 'FR Nova (cloud)',
+        voice: config.voiceMode === 'local' ? 'Kokoro FR — Siwis' : 'FR Nova (cloud)',
         style: DEFAULT_STYLES.find((s) => s.id === config.stylePresetId)?.name ?? config.stylePrompt,
         subtitleTemplate: config.subtitleTemplate,
         animations: config.animations,

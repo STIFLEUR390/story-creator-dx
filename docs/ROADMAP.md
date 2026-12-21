@@ -9,7 +9,7 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 - **Framework** : Dioxus 0.7.1 fullstack (`dioxus = "0.7.1"`, features `fullstack`, `router`, `web`/`desktop`/`mobile` par crate). UI en `rsx!` Rust partagée dans `packages/ui` ; backend en server functions dans `packages/api` ; entrées plateformes dans `packages/{web,desktop,mobile}`.
 - **Transport** : server functions Dioxus (`#[post("/api/...")]` / `#[get]` / `#[server]`) exposées sur Axum ; côté desktop, serveur local embarqué (loopback) ; côté web, même serveur Axum sert wasm + API. Suppression totale d'Astro/React/Tauri IPC.
 - **IA** : `genai` pour le texte (JSON structuré, profils OpenAI-like multiples), FreeLLMAPI prioritaire et OpenRouter en secours. Images et TTS via client HTTP `reqwest` dédié (OpenRouter `/api/v1/images` + adaptateur `/images/generations`, `/api/v1/audio/speech`).
-- **Voix off** : **TTS local Piper hors ligne par défaut** (voix `fr_FR-siwis-medium` CC-BY 4.0, téléchargée à la demande, lexique de prononciation par projet, 0 clé API) ; TTS cloud compatible OpenAI en secours. Voir `docs/TTS_OFFLINE.md`.
+- **Voix off** : **TTS local Kokoro-82M hors ligne par défaut** (intégré via `kokoro-micro`/ONNX Runtime, voix `ff_siwis` CC-BY 4.0, modèle et voix téléchargés à la demande avec SHA-256, 0 clé API) ; TTS cloud compatible OpenAI en secours. Voir `docs/TTS_OFFLINE.md`.
 - **Rendu** : ffmpeg et ffprobe embarqués en sidecars desktop (ou installés côté serveur web), détection de l'encodeur H.264 disponible (`libx264`, `libopenh264`, fallback VAAPI). 1080x1920, 30 fps, H.264 + AAC 48 kHz, faststart.
 - **Stockage** : local-first, SQLite + médias sur disque dans le dossier app data (`directories`, surcharge `STORY_CREATOR_DATA_DIR`) ; projet exportable/importable en zip avec manifest JSON versionné.
 - **Plateformes** : preset 9:16 1080x1920, cible 30–90 s, safe zones par plateforme, métadonnées titre/description/hashtags.
@@ -19,13 +19,13 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 ## Étapes du portage Dioxus
 
 - **DX-0 — Scaffold workspace** : workspace Dioxus 0.7.1, crates `ui`/`api`/`web`/`desktop`/`mobile`, `dx serve` fonctionnel, documentation adaptée. **Terminé.**
-- **DX-1 — Fondations backend** : `packages/api` (AppState, SQLite + migrations 0001→0007, stockage, file de jobs, binaires ffmpeg/Piper, security, models/error), server functions projets/jobs/settings, tests migrations/stockage/jobs/sécurité. **Porté** (31 tests backend).
+- **DX-1 — Fondations backend** : `packages/api` (AppState, SQLite + migrations 0001→0007, stockage, file de jobs, binaires ffmpeg/ffprobe + Kokoro embarqué, security, models/error), server functions projets/jobs/settings, tests migrations/stockage/jobs/sécurité. **Porté** (31 tests backend).
 - **DX-2 — Fournisseurs IA** : providers, secrets keyring, `genai`, images, TTS cloud, presets/prompts. **Porté** (CRUD providers, test connexion, fallback priorité, genai JSON structuré, secrets keyring/env, images/TTS cloud avec cache et retries, styles/lieux/voix/prompts ; 52 tests backend).
 - **DX-3 — Moteur narratif** : script LLM, édition manuelle, storyboard, prompts, régénération. **À porter.**
-- **DX-4 — Production média** : voix off + Piper local + lexique, bibliothèque, lots d'images, bande son, revue/planches contact. **À porter.**
+- **DX-4 — Production média** : orchestration voix off + Kokoro local + lexique, bibliothèque, lots d'images, bande son, revue/planches contact. **À porter.**
 - **DX-5 — Montage & QA** : sous-titres ASS, animations, plateformes, moteur ffmpeg, QA, annulation effective, aperçu. **À porter.**
 - **DX-6 — UI Dioxus** : `packages/ui` (pages `/`, `/wizard`, `/studio`, `/settings`, composants, hooks/signaux, `api_client`), DebugPanel dev, thème/préférences. **À porter.**
-- **DX-7 — Desktop natif** : fenêtre Dioxus, dialogues `rfd`, instance unique, notifications, mises à jour manuelles, sidecars ffmpeg/Piper, icônes. **À porter.**
+- **DX-7 — Desktop natif** : fenêtre Dioxus, dialogues `rfd`, instance unique, notifications, mises à jour manuelles, sidecars ffmpeg/ffprobe, icônes. **À porter.**
 - **DX-8 — Web + Dokploy** : build wasm + serveur Axum, uploads/téléchargements (import/export ZIP, médias), SSE jobs/téléchargements, CSP, durcissement exposition réseau, Dockerfile/conteneur, déploiement sur Dokploy via MCP `dokploy-applix`, tests des parcours hébergés avec `agent-browser`. **À définir/porter.**
 - **DX-13 — Découpage multi-parties fiable** : corriger le bug « un seul épisode » (ex. Le Corbeau et le Renard = 2 parties / 2 vidéos) ; règle durée > 90 s ⇒ ≥ 2 épisodes, couverture complète, nombre de parties manuel/auto, tests de régression. **À porter.**
 - **DX-14 — Métadonnées de publication manuelle** : titre, description/caption, tags/hashtags, mention IA par épisode/plateforme, édition, copie un clic, export JSON. **À porter.**
@@ -38,7 +38,8 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 ## Statut (2026-12-21)
 
 - DX-0 scaffold Dioxus 0.7.1 : **terminé** (workspace 5 crates, `Cargo.toml`, docs adaptées).
-- DX-1 fondations backend : **porté** dans `packages/api` (AppState, SQLite/migrations, stockage/manifeste/ZIP, JobManager, binaires ffmpeg/ffprobe/Piper, security, server functions projets/jobs/settings, tests).
+- DX-1 fondations backend : **porté** dans `packages/api` (AppState, SQLite/migrations, stockage/manifeste/ZIP, JobManager, binaires ffmpeg/ffprobe + Kokoro embarqué, security, server functions projets/jobs/settings, tests).
+- Kokoro TTS local : **intégré** dans `packages/api/src/kokoro.rs` (téléchargement vérifié du modèle/voix, synthèse WAV 24 kHz en cache, provider `local-kokoro`, test de synthèse réel ignoré).
 - DX-2 fournisseurs IA et médias cloud : **porté** dans `packages/api` (providers + clés keyring/env, texte genai JSON, images/TTS cloud avec cache, retries et fallback, presets styles/lieux/voix, prompts).
 - Fonctionnalités métier : **à porter** depuis `STIFLEUR390/story-creator` (phases 0 à 7 et v1.5 terminées côté Tauri ; voir l'historique dans ce dépôt).
 - Documentation : copiée et adaptée à Dioxus (`README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ROADMAP.md`, guides, licences, sécurité).

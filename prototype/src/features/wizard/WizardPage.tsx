@@ -166,7 +166,7 @@ export function WizardPage() {
                 </fieldset>
                 <Field label="Voix" htmlFor="wiz-voice">
                   <select id="wiz-voice" className="select" value={config.voiceMode} onChange={(e) => patchConfig({ voiceMode: e.target.value as 'local' | 'cloud' })}>
-                    <option value="local">Piper local (hors ligne) — 0 €</option>
+                    <option value="local">Kokoro local (hors ligne) — 0 €</option>
                     <option value="cloud">Fournisseur cloud (secours) — ~0,02 €/1 000 mots</option>
                   </select>
                 </Field>

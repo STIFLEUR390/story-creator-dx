@@ -12,12 +12,12 @@ Dans **Studio**, ouvrir un projet et un épisode, puis la carte **Lexique de pro
 
 | Mode | Usage | Exemple | Moteurs |
 | --- | --- | --- | --- |
-| **Réécriture** (`orthographic`) | Remplacer le mot par son orthographe phonétique | `Makeda` → `Makéda` ; `Arwe` → `Arwé` ; `fils` → `fisse` | Tous (Piper local et TTS cloud) |
-| **Phonèmes IPA** (`ipa`) | Injecter la prononciation entre doubles crochets `[[...]]` | `Axoum` → `[[aksˈum]]` ; `Saba` → `[[sabˈa]]` | Piper local uniquement (le moteur cloud reçoit le texte original) |
+| **Réécriture** (`orthographic`) | Remplacer le mot par son orthographe phonétique | `Makeda` → `Makéda` ; `Arwe` → `Arwé` ; `fils` → `fisse` | Tous (Kokoro local et TTS cloud), prévu en DX-4 |
+| **Phonèmes IPA** (`ipa`) | Injecter la prononciation entre doubles crochets `[[...]]` | `Axoum` → `[[aksˈum]]` ; `Saba` → `[[sabˈa]]` | Non supporté par le moteur Kokoro intégré (le moteur reçoit le texte réécrit) |
 
 Les règles s'appliquent sur les **mots ou expressions entières**, sans tenir compte de la casse, en respectant la casse du mot d'origine dans la réécriture (`Makeda` → `Makéda`, `MAKEDA` → `MAKÉDA`).
 
-Règles pré-remplies à la création d'un projet (bouton **Noms du conte** pour les ré-ajouter) : `Makeda → Makéda`, `Arwe → Arwé` (orthographique), `Axoum`, `teff`, `Salomon`, `Saba` (IPA pour Piper). Supprimez ou adaptez celles qui ne concernent pas votre récit.
+Règles pré-remplies à la création d'un projet (bouton **Noms du conte** pour les ré-ajouter) : `Makeda → Makéda`, `Arwe → Arwé` (orthographique), `Axoum`, `teff`, `Salomon`, `Saba` (IPA historiques, à adapter). Supprimez ou adaptez celles qui ne concernent pas votre récit.
 
 ## 3.3 Ajouter et gérer des règles
 
@@ -40,18 +40,17 @@ L'import ajoute ou met à jour les règles par source (sans supprimer les autres
 Sous **Aperçu par ligne**, chaque ligne de l'épisode propose :
 
 - **Aperçu** : affiche le texte réécrit envoyé au TTS, les règles appliquées et les **candidats** détectés automatiquement (noms propres, nombres, sigles). Cliquer sur un candidat le recopie dans le champ source.
-- **Prononcer** : synthétise un court aperçu audio de la ligne avec le lexique et la voix du projet (Piper local ou cloud).
+- **Prononcer** : synthétise un court aperçu audio de la ligne avec le lexique et la voix du projet (Kokoro local ou cloud).
 - **Regénérer la ligne** : regénère uniquement cette ligne en forçant la mise à jour du cache, des timings et de l'asset audio.
 
 ## 3.5 Effet sur le cache et les sous-titres
 
 - Le hash de ligne inclut le texte source **et** le texte transformé : ajouter une règle invalide automatiquement les lignes dont la synthèse change, sans toucher aux autres.
-- Les lignes et les sous-titres ASS gardent toujours le texte original (`Makeda` reste `Makeda` à l'écran) tandis que le moteur vocal reçoit `Makéda` (ou `[[...]]` pour Piper).
+- Les lignes et les sous-titres ASS gardent toujours le texte original (`Makeda` reste `Makeda` à l'écran) tandis que le moteur vocal reçoit `Makéda` (réécriture orthographique).
 - La trace est conservée dans les métadonnées de l'audio : `sourceText`, `synthesizedText`, `lexiconApplied`.
 
 ## 3.6 Limites
 
-- Les règles **IPA ne s'appliquent qu'avec Piper local** (voix installée et binaire `piper` disponible) ; en TTS cloud, utilisez le mode orthographique.
-- En version web, le lexique fonctionne de la même manière ; le binaire `piper` doit être installé sur le serveur pour le mode IPA.
+- Les règles **IPA** ne sont pas supportées par le moteur Kokoro intégré ni par le TTS cloud : utilisez la réécriture orthographique avant synthèse.
 - Le lexique n'effectue pas de correction grammaticale ni de traduction ; il remplace des chaînes de texte selon des limites de mots.
 - La détection de candidats est heuristique (mots capitalisés hors début de phrase, nombres, sigles) : une relecture reste nécessaire.

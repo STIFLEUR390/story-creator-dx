@@ -18,7 +18,7 @@ Scripts : `bun run build` (typecheck + build), `bun run preview`, `bun test` (Vi
 - **`/` — Projets** : grille de projets, recherche instantanée, filtres par statut et plateforme, tri, ouverture, duplication, archivage, suppression confirmée, import/export JSON, dépôt de `.txt`/`.md`/`.json`.
 - **`/wizard` — Assistant** : six étapes (cadrage, source, scénario, storyboard, production, rendu), estimations temps/coût, confirmations avant génération, file de jobs annulable, aperçu 9:16 et export.
 - **`/studio` — Atelier** : bible éditable, bibliothèque d'images, storyboard réordonnable par glisser-déposer, aperçu vidéo simulé, narration et formes d'onde, lexique de prononciation, ducking/loudnorm et panneau QA.
-- **`/settings` — Réglages** : fournisseurs IA et keyring masqué, styles, voix Piper simulées, presets plateformes, préférences (langue, thème), diagnostics, échantillons, notifications et mises à jour.
+- **`/settings` — Réglages** : fournisseurs IA et keyring masqué, styles, voix Kokoro simulées, presets plateformes, préférences (langue, thème), diagnostics, échantillons, notifications et mises à jour.
 
 Un jeu de démo « Le Corbeau et le Renard » (deux épisodes, scènes, vignettes SVG et voix simulées) est chargé automatiquement au premier lancement.
 
@@ -53,7 +53,7 @@ Remplacez les mocks sans toucher aux features :
 
 1. `lib/mock-ai.ts` → appelez le fournisseur configuré via `platform.invoke`-like IPC (`tauri command generate_script`) ou `fetch` vers la base URL du profil. La clé se lit avec `platform.keyringGet(profileId)` et ne doit jamais être mise dans un projet, un log ou un export.
 2. `lib/mock-images.ts` → remplacez `generateImageDataUrl` par un appel IPC qui renvoie un dataURL ; gardez le cache par hash.
-3. `lib/mock-voice.ts` → remplacez le WAV simulé par la voix Piper/cloud réelle, en conservant `VoiceLine.durationMs`.
+3. `lib/mock-voice.ts` → remplacez le WAV simulé par la voix Kokoro/cloud réelle, en conservant `VoiceLine.durationMs`.
 4. `lib/jobs.ts` → faites rapport progress/logs via les mêmes hooks ; l'annulation doit toujours appeler `abort`.
 5. `lib/export.ts` → remplacez la génération HTML/JSON par un vrai rendu ffmpeg via une commande Tauri.
 

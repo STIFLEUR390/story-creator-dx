@@ -9,19 +9,15 @@ Story Creator DX est distribué sous licence **MIT** (voir [`LICENSE`](../LICENS
 ## Décisions de conformité (STO-46)
 
 - **Application** : MIT (open source).
-- **Moteur TTS local** : binaire `piper` officiel 1.8.0 (OHF-Voice/piper1-gpl) **GPL-3.0-or-later** + phonémiseur espeak-ng **GPL-3.0**, lancé en **processus séparé** (sidecar) : acceptable en agrégation avec l'application MIT à condition de fournir la licence, les notices et le code source correspondant du binaire (ou une offre écrite de fourniture). Le modèle et les voix ne sont **pas** embarqués dans l'installeur : ils sont téléchargés à la demande dans les données de l'application. Plan B sans GPL : `sherpa-onnx` (Apache-2.0) + Kokoro-82M (Apache-2.0) / voix CC-BY.
+- **Moteur TTS local** : [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (**Apache-2.0**) intégré directement via le crate Rust [`kokoro-micro`](https://crates.io/crates/kokoro-micro) 1.3.0 (**Apache-2.0**) et ONNX Runtime (`ort` / `ort-sys`, **MIT** ; le crate local `vendor/ort-sys` ne modifie que la feature TLS du build pour utiliser Rustls). Aucun binaire TTS GPL ni sidecar : plus d'obligation de fourniture de source binaire Piper/espeak-ng.
+- **Voix française Kokoro** : `ff_siwis` (**CC-BY 4.0**, SIWIS, Université d'Édimbourg ; attribution obligatoire). Le modèle et les voix ne sont pas embarqués dans l'installeur : ils sont téléchargés à la demande dans `<app_data>/models/kokoro/` et vérifiés SHA-256 (`kokoro-v1.0.onnx` 325 532 387 o, `voices-v1.0.bin` 28 214 398 o).
 - **Sidecars ffmpeg/ffprobe** : builds **GPL** (BtbN GPLv3 pour Linux/Windows, eugeneware/ffmpeg-static GPL pour macOS), processus séparés lancés avec des arguments contrôlés. Si distribués : joindre la licence GPLv3, l'offre de source amont et les notices ; alternative non-GPL possible via build `libopenh264` (BSD) ou licence commerciale H.264, et tenir compte des brevets H.264 selon la juridiction.
-- **Voix Piper téléchargeables (catalogue `local_tts.rs`)** :
-  - `fr_FR-siwis-medium` : **CC-BY 4.0** (SIWIS, Université d'Édimbourg ; attribution affichée dans Réglages → Voix et ci-dessous).
-  - `fr_FR-mls-medium` : **CC-BY 4.0** (MLS ; attribution affichée).
-  - `fr_FR-gilles-low` : **CC0**.
-  - Exclues du catalogue : `fr_FR-tom-medium` (**AGPLv3**) et `fr_FR-upmc-medium` (CC BY-SA 4.0, non proposée par défaut).
-- **Kokoro / Supertonic (plan B non embarqué)** : Kokoro-82M Apache-2.0, voix `ff_siwis` CC-BY 4.0 ; Supertonic 3 modèle OpenRAIL-M (restrictions d'usage) et dépôt archivé → ne pas embarquer.
 - **Voix cloud** : aucun modèle embarqué ; l'utilisateur configure ses fournisseurs (FreeLLMAPI, OpenRouter, OpenAI-compatible) et reste soumis à leurs conditions.
+- **Autres moteurs TTS écartés** : Piper (GPL-3.0-or-later + espeak-ng) retiré ; Supertonic 3 (OpenRAIL-M, dépôt archivé) non embarqué.
 
 ### Attribution CC-BY 4.0 (voix SIWIS)
 
-> Voix française SIWIS (Speech Interaction with Wikipedia and Siri), Université d'Édimbourg, licence Creative Commons Attribution 4.0 International (CC-BY 4.0), https://datashare.is.ed.ac.uk/handle/10283/2353 — utilisée via le modèle Piper `fr_FR-siwis-medium`.
+> Voix française SIWIS (Speech Interaction with Wikipedia and Siri), Université d'Édimbourg, licence Creative Commons Attribution 4.0 International (CC-BY 4.0), https://datashare.is.ed.ac.uk/handle/10283/2353 — utilisée via le modèle Kokoro-82M et la voix `ff_siwis`.
 
 ## Inventaire des composants distribués
 
@@ -29,17 +25,15 @@ Story Creator DX est distribué sous licence **MIT** (voir [`LICENSE`](../LICENS
 
 | Composant | Source | Licence |
 | --- | --- | --- |
-| `piper` (sidecar TTS local, non embarqué dans l'installeur) | OHF-Voice/piper1-gpl 1.8.0 | GPL-3.0-or-later (espeak-ng GPL-3.0) |
 | `ffmpeg`/`ffprobe` Linux/Windows | BtbN/FFmpeg-Builds `ffmpeg-n9.1-latest-*-gpl-9.1` | GPLv3 (inclut libx264/libx265 GPL) |
 | `ffmpeg`/`ffprobe` macOS | eugeneware/ffmpeg-static b6.1.1 | GPL (build statique, libx264) |
 
 ### Modèles et voix téléchargés à la demande
 
-| Modèle | Licence | Taille | URL / SHA-256 (voir `packages/api/src/local_tts.rs` après portage) |
+| Modèle | Licence | Taille | URL / SHA-256 (voir `packages/api/src/kokoro.rs`) |
 | --- | --- | --- | --- |
-| `fr_FR-siwis-medium` | CC-BY 4.0 | 63 221 984 o + config 6 369 o | HuggingFace `rhasspy/piper-voices`, hash vérifié |
-| `fr_FR-mls-medium` | CC-BY 4.0 | 76 733 750 o + config 7 036 o | HuggingFace `rhasspy/piper-voices`, hash vérifié |
-| `fr_FR-gilles-low` | CC0 | 63 104 526 o + config 4 158 o | HuggingFace `rhasspy/piper-voices`, hash vérifié |
+| `kokoro-v1.0.onnx` (Kokoro-82M) | Apache-2.0 | 325 532 387 o | GitHub `thewh1teagle/kokoro-onnx` `model-files-v1.0`, SHA-256 `7d5df8ec…3636a6c5` |
+| `voices-v1.0.bin` (dont `ff_siwis`) | CC-BY 4.0 (voix SIWIS) | 28 214 398 o | GitHub `thewh1teagle/kokoro-onnx` `model-files-v1.0`, SHA-256 `bca610b8…9f29f1fbf7d` |
 
 ### Dépendances Rust directes (cible `packages/*/Cargo.toml`)
 
@@ -49,6 +43,7 @@ Story Creator DX est distribué sous licence **MIT** (voir [`LICENSE`](../LICENS
 | dioxus-cli (outil de développement, non embarqué) | MIT OR Apache-2.0 |
 | rfd, notify-rust, single-instance, directories, tracing, fs2 | MIT / Apache-2.0 |
 | serde, serde_json, tokio, uuid, zip, rusqlite, log, futures, chrono, base64, sha2, reqwest, keyring, genai, tempfile (dev) | MIT / Apache-2.0 (rusqlite, tokio, zip : MIT) |
+| kokoro-micro, ort, ort-sys (patch TLS Rustls local), onnxruntime | Apache-2.0 / MIT (ONNX Runtime MIT) |
 | web-sys / wasm-bindgen (crate web) | Apache-2.0 OR MIT |
 
 ### Frontend et dépendances JS

@@ -100,10 +100,9 @@ pub async fn settings_set_binary_path(
         let key = match tool.trim() {
             "ffmpeg" => "ffmpeg_path",
             "ffprobe" => "ffprobe_path",
-            "piper" => "piper_path",
             other => {
                 return Err(ApiError::validation(format!(
-                    "Outil inconnu '{other}' (attendu: ffmpeg, ffprobe ou piper)"
+                    "Outil inconnu '{other}' (attendu: ffmpeg ou ffprobe)"
                 )));
             }
         };
