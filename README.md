@@ -73,15 +73,26 @@ cargo test --workspace
 
 Build de distribution (desktop) : `dx bundle --desktop --package desktop` (desktop, web et mobile partagent les mêmes crates `ui`/`api`).
 
+## Connexion par défaut (desktop et web)
+
+L’application est protégée par un **login et un mot de passe par défaut** (seedés au premier lancement) :
+
+- **Identifiant** : `admin`
+- **Mot de passe** : `story-creator`
+
+Ces identifiants sont requis pour accéder à l’interface desktop et à la version web. Ils sont stockés **hachés** (Argon2id) et peuvent être modifiés à tout moment dans **Réglages → Compte** (identifiant + mot de passe ; saisie du mot de passe actuel requise). Les valeurs par défaut ne sont pas figées dans le code : elles sont seedées en base et remplaçables par configuration/réglages. En production web, changer immédiatement le mot de passe par défaut.
+
 ## Fournisseurs IA
+
+> **Aucune URL d’API ni aucun modèle n’est figé dans le code.** Les profils FreeLLMAPI/OpenRouter ci-dessous sont seulement des **valeurs par défaut initiales (seed)** : dans **Réglages → Fournisseurs IA**, tous les champs sont éditables — nom, URL de base, modèles texte/image/TTS, priorité, activation, clé API — avec possibilité de réinitialiser aux valeurs par défaut. On peut aussi ajouter n’importe quel endpoint compatible OpenAI et le choisir par projet.
 
 Le projet utilise une API **compatible OpenAI** avec deux profils seedés, dans cet ordre :
 
 ### 1. Priorité — passerelle FreeLLMAPI (compatible OpenAI)
 
-- **Base URL** : `https://ia-freellmapi.applix.fr/v1` (en local, remplaçable par `http://localhost:3001/v1` dans Réglages).
+- **Base URL par défaut** : `https://ia-freellmapi.applix.fr/v1` (modifiable dans Réglages, ex. `http://localhost:3001/v1` ou toute autre passerelle compatible OpenAI).
 - **Clé** : clé `freellmapi-…` saisie dans **Réglages → Fournisseurs IA** (champ masqué), stockée dans le **keyring OS** ; jamais dans les projets, exports, SQLite, logs ou DebugPanel.
-- **Modèle par défaut** : `auto` (ou `auto:smart`, `auto:fast`, `auto:cheap`, `auto:reliable`, `auto:balanced`, `auto:<profil>`).
+- **Modèle par défaut** : `auto` (modifiable dans Réglages ; exemples : `auto:smart`, `auto:fast`, `auto:cheap`, `auto:reliable`, `auto:balanced`, `auto:<profil>`).
 - **Endpoints** :
   - `POST /v1/chat/completions` — texte, JSON structuré (`genai` + `ServiceTargetResolver`), tool calling.
   - `GET /v1/models` — test de connexion et validation des modèles.
@@ -91,10 +102,10 @@ Le projet utilise une API **compatible OpenAI** avec deux profils seedés, dans 
 
 ### 2. Secours — OpenRouter
 
-- **Base URL** : `https://openrouter.ai/api/v1`
-- **Chat** : `POST /chat/completions` avec `openrouter/auto` (JSON structuré supporté).
-- **Images** : `POST /images` avec `google/gemini-2.5-flash-image` (`aspect_ratio`, `resolution`, `response_format`, `input_references`).
-- **TTS** : `POST /audio/speech` avec `fish-audio/s3-pro:free` (mp3/pcm) ; les voix OpenAI génériques (`nova`, `alloy`, `shimmer`, etc.) sont ignorées pour OpenRouter afin de laisser le modèle utiliser sa voix par défaut ou une voix spécifique.
+- **Base URL par défaut** : `https://openrouter.ai/api/v1` (modifiable dans Réglages).
+- **Chat** : `POST /chat/completions` avec `openrouter/auto` par défaut (modèle éditable ; JSON structuré supporté).
+- **Images** : `POST /images` avec `google/gemini-2.5-flash-image` par défaut (modèle éditable ; `aspect_ratio`, `resolution`, `response_format`, `input_references`).
+- **TTS** : `POST /audio/speech` avec `fish-audio/s3-pro:free` par défaut (modèle éditable ; mp3/pcm) ; les voix OpenAI génériques (`nova`, `alloy`, `shimmer`, etc.) sont ignorées pour OpenRouter afin de laisser le modèle utiliser sa voix par défaut ou une voix spécifique.
 - **Catalogues** : `GET /models` est complété par `GET /images/models` et `GET /audio/speech/models` pour valider les modèles dédiés.
 - Utilisé automatiquement si FreeLLMAPI est indisponible ou en erreur, ou choisi explicitement comme provider du projet.
 
@@ -197,7 +208,7 @@ dx check --desktop --package desktop
 ## Sécurité et limites connues
 
 - Validation centralisée des chemins/URLs/archives et protection SSRF/DNS côté serveur ; les server functions sont le seul point d'entrée public et valident toutes leurs entrées.
-- Desktop : WebView locale et serveur local non exposé sur le réseau ; côté web, l'exposition réseau devra ajouter authentification, limitation de débit et HTTPS (voir [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)).
+- Desktop : WebView locale et serveur local non exposé sur le réseau ; le login/mot de passe par défaut protège l’accès et est modifiable dans Réglages → Compte. Côté web (hébergé sur Dokploy), l’exposition réseau s’appuie sur cette authentification et doit ajouter limitation de débit et HTTPS (voir [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)).
 - Pas de STT/Whisper embarqué : les timings de sous-titres viennent des lignes TTS.
 - TTS hors ligne : Piper (sidecar GPL) + voix FR CC-BY/CC0 téléchargées à la demande ; le binaire `piper` doit être installé ou configuré (`piper_path` / `STORY_CREATOR_PIPER_PATH`).
 - L’annulation d’un job de rendu arrête le processus ffmpeg (SIGTERM puis SIGKILL) et supprime le MP4 partiel ; les autres jobs restent coopératifs.

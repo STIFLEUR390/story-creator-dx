@@ -5,6 +5,17 @@ Le front (`packages/ui`) n'appelle jamais les server functions directement : il 
 - Arguments et retours en `camelCase` (`serde(rename_all = "camelCase")`).
 - Aucune commande Tauri (`invoke`) ni événement natif : la progression des jobs et des téléchargements est lue par polling réactif (`use_resource`) via les server functions de lecture, ou poussée par un endpoint SSE Axum optionnel (`/api/jobs/events`, `/api/local-tts/events`).
 
+## Authentification
+
+Toutes les routes/API exigent une session authentifiée (sauf `auth_login`/`auth_status`). Le compte par défaut est seedé : identifiant `admin`, mot de passe `story-creator` (hash Argon2id), modifiable dans **Réglages → Compte**.
+
+| Server function | Arguments | Retour | Notes |
+| --- | --- | --- | --- |
+| `auth_status` | — | `AuthStatus { authenticated, username? }` | État de session courant. |
+| `auth_login` | `username, password` | `AuthStatus` | Vérifie le hash ; crée la session (cookie/token). |
+| `auth_logout` | — | `()` | Détruit la session. |
+| `auth_change_credentials` | `currentPassword, newUsername?, newPassword?` | `AuthStatus` | Mot de passe actuel requis ; invalide les autres sessions. |
+
 ## Erreurs
 
 Les server functions retournent `Result<T, ApiError>`. `ApiError` implémente `Serialize + Deserialize + AsStatusCode` (Dioxus fullstack), ce qui permet au client de recevoir le code et le message et au serveur de renvoyer un statut HTTP cohérent :
@@ -33,6 +44,7 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 | sous-titres / animations / plateformes | `subtitle_*`, `subtitles_generate`, `animation_presets_list`, `platform_*`, `project_animation_*` | à porter |
 | rendu & QA | `render_*` | à porter |
 | TTS local Piper / lexique | `local_tts_*`, `pronunciation_*` | à porter |
+| authentification | `auth_*` | à porter |
 | système desktop | `notification_*`, `update_*` | à porter (desktop) |
 
 ## Types principaux
@@ -170,16 +182,17 @@ Suivi côté UI : polling des server functions précédentes (intervalle 1 s tan
 
 | Server function | Arguments | Retour |
 | --- | --- | --- |
-| `providers_list` | — | `Vec<ProviderConfig>` (sans clé : `hasApiKey`, `apiKeySource`, `envVar`) |
+| `providers_list` | — | `Vec<ProviderConfig>` (sans clé : `hasApiKey`, `apiKeySource`, `envVar`) — URL/modèles par défaut éditables |
 | `provider_get` | `id` | `ProviderConfig` |
-| `provider_create` | `input: { id?, name, baseUrl, kind?, models?, capabilities?, priority?, enabled?, isDefault? }` | `ProviderConfig` |
-| `provider_update` | `id, input: { …champs optionnels }` | `ProviderConfig` |
+| `provider_create` | `input: { id?, name, baseUrl, models: { text?, image?, tts? }, kind?, capabilities?, priority?, enabled?, isDefault? }` | `ProviderConfig` |
+| `provider_update` | `id, input: { name?, baseUrl?, models?, priority?, enabled?, kind?, … }` | `ProviderConfig` | Met à jour URL et modèles (aucun défaut figé) ; `provider_reset_defaults` restaure les seeds. |
 | `provider_delete` | `id` | `()` (supprime aussi la clé keyring) |
 | `provider_set_default` | `id` | `ProviderConfig` |
 | `provider_set_api_key` | `providerId, apiKey` | `ProviderConfig` (clé jamais renvoyée) |
 | `provider_delete_api_key` | `providerId` | `ProviderConfig` |
 | `provider_test_connection` | `id` | `ProviderConnectionTest` (GET `/models`, validation des modèles) |
-| `provider_list_models` | `id` | `Vec<String>` |
+| `provider_list_models` | `id` | `Vec<String>` | Liste les modèles disponibles pour l’URL/la clé configurées. |
+| `provider_reset_defaults` | — | `Vec<ProviderConfig>` | Réinitialise URL/modèles/priorités aux valeurs par défaut seedées. |
 | `provider_generate_text` | `request: ProviderTextRequest` | `ProviderTextResponse` (texte/JSON structuré via `genai`, fallback) |
 
 ## Styles, lieux et prompts

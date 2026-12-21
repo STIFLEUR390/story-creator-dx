@@ -40,12 +40,13 @@ Règle : aucun composant n'appelle une server function directement ; il passe pa
 | `lib.rs` | Point d'entrée du crate, réexport des server functions, montage de l'état serveur. |
 | `state.rs` | `AppState` partagé : SQLite (`Arc<Mutex<Connection>>`), chemins de stockage, `JobManager`, client HTTP `reqwest`. |
 | `db.rs` | Ouverture SQLite, `PRAGMA foreign_keys`, migrations versionnées (`user_version`), seed initial. |
-| `seed.rs` | Seed idempotent des providers (FreeLLMAPI priorité 10, OpenRouter priorité 20), styles, plateformes, voix françaises. |
+| `seed.rs` | Seed idempotent des **valeurs par défaut** (providers FreeLLMAPI priorité 10, OpenRouter priorité 20, styles, plateformes, voix françaises) et du compte par défaut (`admin` / `story-creator`, mot de passe haché). Ces valeurs sont éditables/réinitialisables, jamais figées dans la logique. |
+| `auth.rs` | Authentification desktop + web : vérification du login/mot de passe (hash Argon2id), session (cookie/token web, session locale desktop), changement d’identifiants dans Réglages → Compte. |
 | `storage.rs` | Projets, arborescence projet, manifeste JSON, export/import zip, nettoyage des orphelins, settings clé/valeur, chemins de cache. |
 | `jobs.rs` | File de jobs persistante, pool de workers, progression, logs, annulation, retry, reprise au démarrage. |
 | `binaries.rs` | Résolution et diagnostic ffmpeg/ffprobe (versions, encodeurs H.264) et mesure de durée audio ffprobe. |
 | `secrets.rs` | Clés API dans le keyring OS + fallback `STORY_CREATOR_API_KEY_<ID>` en développement, sans cache. |
-| `providers.rs` | Profils OpenAI-like, test de connexion/validation des modèles, texte via `genai` + `ServiceTargetResolver`, fallback par priorité. |
+| `providers.rs` | Profils OpenAI-like entièrement éditables (`base_url`, modèles texte/image/TTS, priorité, activation), test de connexion/validation des modèles, texte via `genai` + `ServiceTargetResolver`, fallback par priorité. Aucune URL/modèle en dur. |
 | `presets.rs` | CRUD styles, lieux, profils de voix ; catalogue de voix TTS françaises. |
 | `prompts.rs` | Constructeur de prompt d'image cohérent (style + ton/époque/palette + personnages + lieux + contraintes), hash de prompt et rafraîchissement des prompts du storyboard. |
 | `bible.rs` | Bible de projet (ton, époque, palette, style), CRUD personnages ; mutations => prompts rafraîchis + manifeste synchronisé. |
@@ -67,7 +68,7 @@ Règle : aucun composant n'appelle une server function directement ; il passe pa
 | `ai_http.rs` | Client HTTP partagé (timeout 180 s, retries/backoff, mapping d'erreurs 401/402/429/5xx). |
 | `models.rs` | Types serde partagés (`Project`, `Job`, `ProviderConfig`, `StylePreset`, `TtsSynthesizeResult`, etc.). |
 | `error.rs` | `ApiError { code, message }` sérialisable et convertible en statut HTTP pour les server functions. |
-| `api/` | Server functions Dioxus par domaine (`projects`, `jobs`, `settings`, `providers`, `styles`, `media`, `bible`, `script`, `storyboard`, `voice`, `local_tts`, `pronunciation`, `library`, `production`, `review`, `soundtrack`, `platform`, `subtitles`, `render`). |
+| `api/` | Server functions Dioxus par domaine (`auth`, `projects`, `jobs`, `settings`, `providers`, `styles`, `media`, `bible`, `script`, `storyboard`, `voice`, `local_tts`, `pronunciation`, `library`, `production`, `review`, `soundtrack`, `platform`, `subtitles`, `render`). |
 
 Les server functions sont le seul point d'entrée du backend : elles valident les entrées à la frontière (voir `security.rs`) et délèguent aux modules métier. Côté client, elles sont appelées comme des fonctions `async` Rust ; côté serveur, Dioxus expose les endpoints HTTP correspondants (`/api/...`) sur l'application Axum.
 
@@ -246,9 +247,17 @@ Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-f
 - Un chemin configuré mais introuvable produit une erreur explicite (pas de fallback silencieux).
 - Diagnostic (`settings_binaries_diagnostic`) : présence, chemin, source, version de chaque binaire, encodeurs H.264 disponibles (`libx264`, `libopenh264`, `h264_videotoolbox`, `h264_nvenc`, `h264_qsv`, `h264_amf`, `h264_vaapi`), champ `ready` et liste d'erreurs. Exposé dans `/settings`. Au rendu/aperçu, les encodeurs matériels sont sondés une fois par process (petit encodage 64×64), utilisés en priorité s'ils fonctionnent, avec repli automatique sur `libx264`/`libopenh264`.
 
+## 6 bis. Authentification desktop et web
+
+- **Compte par défaut** seedé au premier lancement : identifiant `admin`, mot de passe `story-creator`. Le mot de passe est stocké **haché** (Argon2id + sel), jamais en clair dans SQLite/les logs. Ces valeurs sont dans le seed de configuration et modifiables.
+- **Écran de connexion** identique desktop et web avant l’accès aux routes `/`, `/wizard`, `/studio`, `/settings`. Le desktop utilise le même stockage SQLite local ; le web utilise une session (cookie HttpOnly/SameSite + jeton CSRF).
+- **Modification dans Réglages → Compte** : l’utilisateur change son identifiant et/ou son mot de passe (mot de passe actuel requis, mot de passe ≥ 8 caractères). Server functions : `auth_status`, `auth_login`, `auth_logout`, `auth_change_credentials`.
+- **Défauts non figés** : les identifiants par défaut ne sont pas codés en dur dans la logique de contrôle d’accès ; ils sont initialisés en base au premier démarrage ou surchargés par réglage/configuration (`STORY_CREATOR_AUTH_USER`, `STORY_CREATOR_AUTH_PASSWORD` en option de déploiement). En production web, changer immédiatement le mot de passe par défaut.
+- **Sécurité** : limitation des tentatives de connexion, comparaison à temps constant, invalidation de session à la modification du mot de passe ; voir [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+
 ## 7. Fournisseurs IA, clés et médias
 
-- **Profils fournisseurs** : `provider_configs` stocke `id`, `name`, `base_url`, `kind` (`openai-compatible` ou `openrouter`), `models_json` (listes `text`/`image`/`tts`), `capabilities_json`, `priority`, `enabled`, `is_default`. Profils seedés : `freellmapi` (`https://ia-freellmapi.applix.fr/v1`, priorité 10) puis `openrouter` (`https://openrouter.ai/api/v1`, priorité 20). Un projet peut fixer son provider via `projects.provider_id` ; l'ordre effectif est : provider préféré (requête/projet) puis providers activés par priorité croissante.
+- **Profils fournisseurs** : `provider_configs` stocke `id`, `name`, `base_url`, `kind` (`openai-compatible` ou `openrouter`), `models_json` (listes `text`/`image`/`tts`), `capabilities_json`, `priority`, `enabled`, `is_default`. **Aucune URL d’API ni aucun modèle n’est figé** : les valeurs seedées (`freellmapi` : `https://ia-freellmapi.applix.fr/v1`, modèle `auto`, priorité 10 ; `openrouter` : `https://openrouter.ai/api/v1`, `openrouter/auto`, priorité 20) sont les défauts initiaux, et tous les champs sont modifiables dans Réglages → Fournisseurs IA (`provider_update`) : URL de base, modèles texte/image/TTS, priorité, activation, clé. Un bouton Réinitialiser restaure les défauts ; on peut créer/supprimer des profils OpenAI-compatibles. Un projet peut fixer son provider via `projects.provider_id` ; l'ordre effectif est : provider préféré (requête/projet) puis providers activés par priorité croissante.
 - **Texte** : crate `genai` avec `ServiceTargetResolver` qui redirige chaque appel vers l'endpoint OpenAI-compatible du profil (adaptateur `OpenAI`), avec clé lue au moment de l'appel. Support des sorties structurées JSON via `JsonSchemaSpec` et fallback automatique sur le provider suivant en cas d'échec.
 - **Clés API** : `secrets.rs` utilise le keyring OS (service `story-creator`, entrée = id provider). Fallback dev : `STORY_CREATOR_API_KEY_<ID_PROVIDER>` (non alphanumériques → `_`). Aucun cache ; suppression keyring effective immédiatement. Les réponses API n'exposent que `hasApiKey`/`apiKeySource` ; le front masque les champs sensibles dans le DebugPanel.
 - **Images** : adaptateur OpenRouter `POST /images` (`aspect_ratio`, `resolution`, `response_format`, `input_references`) et adaptateur standard `POST /images/generations` (`size`, `response_format`, champ `image` pour les références). Lot jusqu'à 50 prompts, concurrence 3, retries/backoff sur 408/425/429/5xx et erreurs réseau, pas de retry sur 402, timeout 180 s, sauvegarde immédiate dans `cache/img` (projet ou app data), réutilisation du cache par hash (reprise des échecs).
@@ -307,6 +316,12 @@ Bonnes pratiques appliquées : validation aux frontières (server functions), an
 - **Médias et processus** : lecture limitée et containment vérifié pour aperçu/suppression ; chemins binaires ffmpeg/ffprobe validés comme fichiers exécutables ; `Command::new` toujours appelé avec arguments séparés (aucun shell).
 - **Secrets** : aucune clé API dans SQLite, les manifests ou les exports ; clés dans le keyring OS, fallback env documenté, redaction des arguments sensibles dans `api_client`/DebugPanel, aucune télémétrie réseau hors providers configurés.
 - **Robustesse** : erreurs sérialisées `{ code, message }` (custom error implémentant `Serialize + Deserialize + AsStatusCode` pour Dioxus fullstack), écriture atomique des manifests et fichiers cache, transactions pour les migrations SQL.
+
+## 8 bis. Hébergement web (Dokploy) et tests navigateur
+
+- La cible **web** (`packages/web`, feature `server`) est destinée à être déployée sur **Dokploy** (via le MCP `dokploy-applix`) : conteneur/Dockerfile Rust multi-stage construisant le front wasm + serveur Axum, volume persistant pour SQLite/médias, variables `STORY_CREATOR_DATA_DIR`, identifiants/secret de session, ffmpeg/ffprobe/Piper ou Kokoro côté serveur, domaine HTTPS généré/validé via Dokploy.
+- Les parcours de test de l’app hébergée sont exécutés avec **`agent-browser`** : connexion avec les identifiants par défaut (ou modifiés), navigation `/`, `/wizard`, `/studio`, `/settings`, vérifications d’erreurs console/réseau et captures. En local, même approche sur `http://127.0.0.1:8123`.
+- Le détail de l’application Dokploy (id/environnement/URL) est à compléter dans `AGENTS.md` une fois créée (tâche DX-8).
 
 ## 9. Développement et vérification
 

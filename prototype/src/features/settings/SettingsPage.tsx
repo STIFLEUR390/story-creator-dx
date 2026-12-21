@@ -92,9 +92,12 @@ export function SettingsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <strong>{profile.name}</strong>
                       <Chip tone={profile.enabled ? 'ok' : 'neutral'}>{profile.enabled ? 'Actif' : 'Désactivé'}</Chip>
-                      <span className="muted ml-auto text-xs">{profile.model}</span>
                     </div>
-                    <p className="muted mt-1 truncate text-xs">{profile.baseUrl}</p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      <input className="input" aria-label={`Nom ${profile.id}`} placeholder="Nom du fournisseur" value={profile.name} onChange={(e) => updateSetting('providers', providers.map((p) => p.id === profile.id ? { ...p, name: e.target.value } : p))} />
+                      <input className="input" aria-label={`URL de base ${profile.id}`} placeholder="https://api.exemple/v1" value={profile.baseUrl} onChange={(e) => updateSetting('providers', providers.map((p) => p.id === profile.id ? { ...p, baseUrl: e.target.value } : p))} />
+                      <input className="input" aria-label={`Modèle par défaut ${profile.id}`} placeholder="auto" value={profile.model} onChange={(e) => updateSetting('providers', providers.map((p) => p.id === profile.id ? { ...p, model: e.target.value } : p))} />
+                    </div>
                     <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
                       <input className="input" type="password" aria-label={`Clé API ${profile.name}`} placeholder={keys[profile.id] ?? 'Clé API (jamais affichée)' } onChange={(e) => { const el = e.currentTarget; el.dataset.value = el.value; }} />
                       <Button small onClick={(e) => {

@@ -10,6 +10,8 @@
 - Sous-titres ASS (styles, safe zones, templates), animations/transitions, rendu H.264/AAC 1080×1920 30 fps faststart pour TikTok, YouTube Shorts, Instagram Reels et Facebook Reels.
 - QA automatique : ffprobe (dimensions, fps, codecs, bitrate, faststart, durée), frames clés, plans noirs, images figées, silences, safe zones, marqueurs de revue.
 - Export/import ZIP des projets, sauvegarde locale, clés API dans le keyring OS.
+- Authentification login/mot de passe (défaut `admin` / `story-creator`, modifiable dans Réglages → Compte) sur desktop et web.
+- URL d’API et modèles par défaut entièrement éditables dans Réglages → Fournisseurs IA (aucune valeur figée).
 
 ## 4.2 Ce que l'application ne fait pas
 
@@ -17,7 +19,7 @@
 - **Pas de connexion treg / intégration agent dans l'application** : le MCP treg ou un service tiers n'est pas appelé par l'application.
 - **Pas de reconnaissance vocale (STT/Whisper)** : les timings et sous-titres viennent des durées des lignes TTS, pas d'un alignement automatique sur un audio existant.
 - **Pas de doublage/voix cloning** ni de génération de musique par IA ; uniquement Piper/TTS et nappe/musique importée.
-- **Pas de multi-utilisateur, cloud sync ni édition collaborative** : desktop et web auto-hébergé restent mono-utilisateur. La version web partage le même code Rust (Dioxus fullstack + Axum) mais ne propose pas encore d'authentification ni d'isolation multi-comptes ; le mobile (`packages/mobile`) est réservé pour plus tard.
+- **Pas de multi-utilisateur, cloud sync ni édition collaborative** : desktop et web auto-hébergé restent mono-utilisateur (un login/mot de passe protège l'accès, mais pas d'isolation multi-comptes). La version web partage le même code Rust (Dioxus fullstack + Axum) ; le mobile (`packages/mobile`) est réservé pour plus tard.
 - **Pas de vérification automatique des mises à jour au démarrage** : vérification manuelle dans Réglages → Mises à jour uniquement.
 - **Pas de détection automatique de filigrane** : la QA s'appuie sur les marqueurs de la revue visuelle, pas sur une analyse d'image avancée.
 - **Pas de traduction/localisation complète** : interface et presets en français ; le champ langue existe par projet mais les prompts/plateformes sont orientés français.

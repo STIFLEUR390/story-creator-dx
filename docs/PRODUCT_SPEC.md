@@ -8,11 +8,18 @@ Story Creator DX est une application multi-plateformes Rust (Dioxus 0.7.1 fullst
 
 - **Local-first** : les projets, médias et l'état de l'application vivent sur la machine de l'utilisateur. Aucun compte, aucun cloud, aucune télémétrie obligatoire.
 - **Autonome** : en desktop, l'application embarque ffmpeg, ffprobe et le sidecar Piper ; l'utilisateur ne doit pas installer de dépendances système pour produire une vidéo. En version web, ces binaires sont fournis par le serveur.
-- **Fournisseurs IA configurables** : TTS local Piper hors ligne prioritaire pour la voix off (voix téléchargeables, lexique de prononciation), fournisseurs distants OpenAI-compatibles (FreeLLMAPI, OpenRouter) pour texte/images et TTS de secours. Les clés API restent dans le keyring du système d'exploitation.
+- **Fournisseurs IA configurables** : TTS local hors ligne prioritaire pour la voix off (voix téléchargeables, lexique de prononciation ; cible Kokoro TTS, doc Piper à mettre à jour), fournisseurs distants OpenAI-compatibles (FreeLLMAPI, OpenRouter) pour texte/images et TTS de secours. **Toutes les URL d'API et tous les modèles par défaut sont modifiables dans les Réglages** (aucune valeur figée dans le code ; seeds initiaux réinitialisables). Les clés API restent dans le keyring du système d'exploitation.
 - **Langue** : interface et voix off en français au MVP ; le modèle de données prévoit une langue par projet.
 - **Usage personnel** : pas de multi-utilisateur, pas de synchronisation, priorité à la qualité de rendu et à la simplicité du parcours.
 
 Hors périmètre MVP : édition collaborative, publication automatique sur les plateformes, entraînement de modèles, moteur de rendu distribué.
+
+## 1 bis. Accès et authentification
+
+- L'application (desktop et web) est protégée par un login et un mot de passe.
+- Compte par défaut au premier lancement : identifiant `admin`, mot de passe `story-creator` (stockés hachés, Argon2id).
+- L'utilisateur peut modifier son identifiant et son mot de passe dans **Réglages → Compte** (mot de passe actuel requis) ; ces valeurs ne sont pas figées dans le code.
+- La version web hébergée (Dokploy) utilise la même authentification, avec session sécurisée et changement obligatoire recommandé du mot de passe par défaut.
 
 ## 2. Utilisateurs et principes UX
 
@@ -49,6 +56,7 @@ Principes :
 - **Style** : preset narratif et visuel (phrase de style fixe, suffixe anti-anachronisme/filigrane) + description de la bible projet (personnages, lieux, époque, palette, ton).
 - **Durée** : durée cible par épisode (55–90 s par défaut) et durée totale indicative.
 - **Voix** : profil de voix (fournisseur, modèle, voix française, instructions, paramètres), prévisualisation d'une ligne.
+- **Fournisseurs** : URL de base et modèles texte/image/TTS éditables, clés masquées dans le keyring, profils ajoutables/supprimables, valeurs par défaut réinitialisables.
 - **Sous-titres** : activation, style (police, taille, contour, position dans la safe zone), découpage par ligne.
 - **Musique / bande son** : nappe synthétique générée, musique importée ou silence, volume voix/musique.
 

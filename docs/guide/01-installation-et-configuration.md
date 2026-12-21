@@ -20,6 +20,10 @@ dx bundle --desktop --package desktop
 
 Les sidecars `ffmpeg`/`ffprobe` (et Piper) sont embarqués côté desktop dans l'application installée : aucune installation système de ffmpeg n'est requise pour l'utilisateur final. En version web, ffmpeg/ffprobe/Piper sont fournis par le serveur.
 
+## 1.1 bis. Connexion par défaut
+
+Identifiants par défaut (desktop et web) : **`admin`** / **`story-creator`**. Ils sont stockés hachés et modifiables dans **Réglages → Compte**. Changez le mot de passe avant d’héberger l’application sur Dokploy.
+
 ## 1.2 Voix locale Piper (hors ligne, recommandée)
 
 La voix off par défaut est **locale et gratuite** : Piper + voix françaises. Les modèles ne sont pas embarqués dans l'installeur ; ils sont téléchargés à la demande dans le dossier de données de l'application.
@@ -43,9 +47,9 @@ La voix off par défaut est **locale et gratuite** : Piper + voix françaises. L
 
 Ouvrir **Réglages → Fournisseurs IA**.
 
-1. Deux profils sont préconfigurés :
-   - **FreeLLMAPI (priorité)** — URL de base `https://ia-freellmapi.applix.fr/v1` (ou `http://localhost:3001/v1` en local), modèle texte `auto` et modèles images/TTS ;
-   - **OpenRouter (secours)** — `https://openrouter.ai/api/v1`.
+1. Deux profils sont préconfigurés, avec **URL et modèles entièrement modifiables** dans Réglages (rien n’est figé ; réinitialisation possible) :
+   - **FreeLLMAPI (priorité)** — URL par défaut `https://ia-freellmapi.applix.fr/v1` (modifiable, ex. `http://localhost:3001/v1`), modèle texte `auto` et modèles images/TTS éditables ;
+   - **OpenRouter (secours)** — URL par défaut `https://openrouter.ai/api/v1`, modèles éditables.
 2. Saisir la clé API de chaque fournisseur dans le champ **Clé API** puis cliquer **Enregistrer la clé**. Les clés sont stockées dans le **keyring du système d'exploitation** (Secret Service Linux, Keychain macOS, Credential Manager Windows), jamais dans SQLite, les manifests, les exports ZIP ou les logs.
 3. Cliquer **Tester la connexion** pour vérifier la clé et lister les modèles disponibles (FreeLLMAPI et OpenRouter ont répondu 448 et 547 modèles lors de la validation).
 4. Fallback développement uniquement : variables `STORY_CREATOR_API_KEY_FREELLMAPI` et `STORY_CREATOR_API_KEY_OPENROUTER` (ou `STORY_CREATOR_API_KEY_<ID_PROVIDER>`).
@@ -66,7 +70,7 @@ Les autres réglages utiles se trouvent sur la même page :
 - **`/` — Accueil** : liste des projets, recherche, filtres actifs/archivés/tous, création (texte collé ou fichier `.txt`/`.md`), import/export ZIP, duplication, archivage, suppression.
 - **`/wizard` — Assistant** : cadrage (plateforme, style, animation, voix, sous-titres, musique, estimations), puis scénario → storyboard → génération → rendu.
 - **`/studio` — Studio** : atelier unique de production (texte source, bible, médias, scénario, voix + lexique de prononciation, storyboard/images, animations, sous-titres, bande son, rendu et file de jobs). L'ancienne route `/storyboard` a été retirée.
-- **`/settings` — Réglages** : fournisseurs, styles, voix, langue/thème, diagnostic, échantillons, système, notifications, mises à jour, licences.
+- **`/settings` — Réglages** : fournisseurs (URL/modèles/clés éditables), styles, voix, compte (identifiant/mot de passe), langue/thème, diagnostic, échantillons, système, notifications, mises à jour, licences.
 
 ## 1.5 Données, sauvegarde et export
 

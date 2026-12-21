@@ -26,9 +26,11 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 - **DX-5 — Montage & QA** : sous-titres ASS, animations, plateformes, moteur ffmpeg, QA, annulation effective, aperçu. **À porter.**
 - **DX-6 — UI Dioxus** : `packages/ui` (pages `/`, `/wizard`, `/studio`, `/settings`, composants, hooks/signaux, `api_client`), DebugPanel dev, thème/préférences. **À porter.**
 - **DX-7 — Desktop natif** : fenêtre Dioxus, dialogues `rfd`, instance unique, notifications, mises à jour manuelles, sidecars ffmpeg/Piper, icônes. **À porter.**
-- **DX-8 — Web** : build wasm + serveur Axum, uploads/téléchargements (import/export ZIP, médias), SSE jobs/téléchargements, CSP, durcissement exposition réseau. **À définir/porter.**
+- **DX-8 — Web + Dokploy** : build wasm + serveur Axum, uploads/téléchargements (import/export ZIP, médias), SSE jobs/téléchargements, CSP, durcissement exposition réseau, Dockerfile/conteneur, déploiement sur Dokploy via MCP `dokploy-applix`, tests des parcours hébergés avec `agent-browser`. **À définir/porter.**
 - **DX-9 — Qualité, CI, release, docs** : tests workspace, golden render, CI GitHub Actions, workflow release desktop, doc réconciliée, audit sécurité, E2E réel. **À faire.**
-- **DX-10 — Validation E2E desktop** avec vraies clés (voir [E2E_DESKTOP.md](E2E_DESKTOP.md)). **En attente.**
+- **DX-10 — Validation E2E desktop + web** avec vraies clés (voir [E2E_DESKTOP.md](E2E_DESKTOP.md)) et parcours web Dokploy via `agent-browser`. **En attente.**
+- **DX-11 — Auth par défaut** : compte seedé `admin` / `story-creator` haché (Argon2id), écran de connexion desktop/web, changement identifiant/mot de passe dans Réglages → Compte, session web/CSRF, tests sécurité. **À porter.**
+- **DX-12 — Défauts éditables** : aucune URL d’API ni aucun modèle figé ; profils fournisseurs (URL/modèles texte/image/TTS/priorité/activation) éditables dans Réglages → Fournisseurs IA, réinitialisation des seeds, presets styles/voix/plateformes éditables. **À porter.**
 
 ## Statut (2026-12-21)
 

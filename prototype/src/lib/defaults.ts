@@ -9,8 +9,8 @@ export const DEFAULT_STYLES: StylePreset[] = [
 ];
 
 export const DEFAULT_PROVIDERS: ProviderProfile[] = [
-  { id: 'freellmapi', name: 'FreeLLMAPI (prioritaire)', baseUrl: 'https://api.freellmapi.example/v1', model: 'llama-3.1-70b', enabled: true },
-  { id: 'openrouter', name: 'OpenRouter (secours)', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.1-70b-instruct', enabled: true },
+  { id: 'freellmapi', name: 'FreeLLMAPI (prioritaire)', baseUrl: 'https://ia-freellmapi.applix.fr/v1', model: 'auto', enabled: true },
+  { id: 'openrouter', name: 'OpenRouter (secours)', baseUrl: 'https://openrouter.ai/api/v1', model: 'openrouter/auto', enabled: true },
 ];
 
 export const DEFAULT_VOICES: VoiceProfile[] = [

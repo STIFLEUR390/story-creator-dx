@@ -20,12 +20,21 @@ dx serve --web --package web
 
 Pour produire un paquet desktop : `dx bundle --desktop --package desktop`. Les binaires ffmpeg/ffprobe (et le sidecar Piper) sont embarqués en sidecars côté desktop : aucune installation système de ffmpeg n'est requise pour l'utilisateur final. Voir [LICENSES.md](LICENSES.md) pour leurs licences.
 
+## 1 bis. Connexion par défaut
+
+Au premier lancement (desktop ou web), se connecter avec :
+
+- **Identifiant** : `admin`
+- **Mot de passe** : `story-creator`
+
+Modifier ces identifiants dans **Réglages → Compte** (mot de passe actuel requis). Aucune URL ni modèle n’est figé : tout se règle dans **Réglages → Fournisseurs IA** (URL de base, modèles texte/image/TTS, priorité, activation, clé), avec réinitialisation possible aux valeurs par défaut.
+
 ## 2. Configurer la voix et un fournisseur IA
 
 **TTS local hors ligne (recommandé, 0 €)** : ouvrir **Réglages → Voix**, section « Voix locales hors ligne (Piper) », télécharger une voix FR (`Siwis` recommandée, ~60 Mo, CC-BY 4.0 ; `MLS` CC-BY 4.0 ; `Gilles` CC0). Le téléchargement est repris après interruption, vérifié par SHA-256 et annulable. Le profil « Narrateur local — Siwis » est proposé en premier dans l'assistant ; le binaire `piper` doit être installé (ou chemin renseigné via `piper_path` / `STORY_CREATOR_PIPER_PATH`). Aucune clé API n'est nécessaire.
 
 1. Ouvrir **Réglages → Fournisseurs**.
-2. Deux profils sont préconfigurés : **FreeLLMAPI** (prioritaire) et **OpenRouter** (`https://openrouter.ai/api/v1`). Vous pouvez ajouter tout endpoint compatible OpenAI (nom, URL de base, modèles texte/image/TTS).
+2. Deux profils sont préconfigurés (**FreeLLMAPI** prioritaire et **OpenRouter**), mais **tout est modifiable** : nom, URL de base, modèles texte/image/TTS, priorité, activation. Vous pouvez ajouter tout endpoint compatible OpenAI et réinitialiser les valeurs par défaut.
 3. Saisir la clé API dans le champ prévu : elle est stockée dans le keyring de l'OS (Secret Service, Keychain, Credential Manager), jamais dans SQLite, les manifests ou les exports.
 4. Cliquer sur **Tester la connexion** puis **Lister les modèles** pour valider les modèles texte/image/TTS.
 5. Fallback développement uniquement : variables d'environnement `STORY_CREATOR_API_KEY_FREELLMAPI` / `STORY_CREATOR_API_KEY_OPENROUTER` (ou clé du provider). Ne pas utiliser en production.
