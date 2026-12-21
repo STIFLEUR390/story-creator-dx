@@ -1,5 +1,7 @@
 # Logo et icônes (STO-47)
 
+Les logos/icônes du projet Tauri ont été repris dans ce dépôt le 2026-12-21 (`app-icon.png`, `packages/web/assets/`, `packages/ui/assets/logo.png`, `packages/desktop/assets/icon.*` et `icons/`).
+
 Logo retenu : oiseau huppe stylisé (clin d'œil au conte Makeda), palette ocre / terracotta / indigo profond, généré le 2026-12-15 via FreeLLMAPI (`generate_image`, 1024×1024, 4 variantes), fond crème détouré en transparence (variante 2).
 
 ## Pipeline de régénération
