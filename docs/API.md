@@ -43,6 +43,8 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 | production média | `voice_*`, `media_*`, `storyboard_generate_episode_images`, `soundtrack_*`, `review_*` | à porter |
 | sous-titres / animations / plateformes | `subtitle_*`, `subtitles_generate`, `animation_presets_list`, `platform_*`, `project_animation_*` | à porter |
 | rendu & QA | `render_*` | à porter |
+| publication manuelle | `publication_metadata_*`, `publication_metadata_generate` | à porter |
+| publication automatique | `social_accounts_*`, `publication_publish`, `publications_*` | à porter |
 | TTS local Piper / lexique | `local_tts_*`, `pronunciation_*` | à porter |
 | authentification | `auth_*` | à porter |
 | système desktop | `notification_*`, `update_*` | à porter (desktop) |
@@ -301,6 +303,31 @@ Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>
 | `pronunciation_lexicon_import` | `projectId, json` | `Vec<PronunciationRule>` |
 
 Le provider intégré `local-piper` (priorité 0, `tts: true`) utilise ces voix via `tts`/`voice_generate_episode` sans clé API ; `voice_generate_episode` accepte `lineIds` pour une régénération ciblée. Le lexique est inclus dans `manifest.json` et les exports/imports ZIP de projet.
+
+## Publication réseaux sociaux
+
+### Métadonnées de publication (manuelle)
+
+| Server function | Arguments | Retour | Notes |
+| --- | --- | --- | --- |
+| `publication_metadata_get` | `episodeId, platformPresetId` | `PublicationMetadata` | Titre, description/caption, tags/hashtags, mention IA, visibilité, URL publiée. |
+| `publication_metadata_generate` | `episodeId, platformPresetId, input?: { providerId?, model?, instructions? }` | `PublicationMetadata` | Génère via LLM (fallback heuristique) ; éditable ensuite. |
+| `publication_metadata_update` | `episodeId, platformPresetId, input: { title?, description?, tags?, makeForKids?, isAigc?, privacy? }` | `PublicationMetadata` | Persisté dans le manifeste/DB et export JSON metadata. |
+| `publication_metadata_export` | `episodeId, platformPresetId` | JSON / fichier | Exporte `out/<ep>-<slug>.metadata.json`. |
+
+### Comptes sociaux et publication automatique (un clic)
+
+| Server function | Arguments | Retour | Notes |
+| --- | --- | --- | --- |
+| `social_accounts_list` | — | `Vec<SocialAccount>` | Sans secrets : provider, endpoint URL, account/channel/page ID configurés, `hasCredentials`. |
+| `social_account_create` | `input: { provider: "treg"\|\"postiz\"\|\"tiktok\"\|\"youtube\"\|\"instagram\"\|\"facebook\", name, endpointUrl?, accountId?, metadata? }` | `SocialAccount` | URLs/endpoints et IDs **éditables**, aucun endpoint figé. |
+| `social_account_update` / `social_account_delete` | `id, input` / `id` | `SocialAccount` / `()` | — |
+| `social_account_set_credentials` | `id, credentials` | `SocialAccount` | Stockage keyring OS uniquement ; jamais renvoyé. |
+| `social_account_test` | `id` | `SocialConnectionTest` | Teste la connexion (ex. validation compte treg/Postiz/API). |
+| `publication_publish` | `input: { episodeId, platformPresetIds?, accountIds?, scheduleAt?, mode?: "now"\|\"schedule\"\|\"draft" }` | `Job` (kind `publish`) | Crée un job de publication ; progression via jobs polling/SSE. |
+| `publication_get` / `publications_list` | `id` / `episodeId?` | `Publication` / `Vec<Publication>` | Statut, URL publiée, erreur, provider, timestamps. |
+
+Providers/endpoints treg utilisés (catalogue vérifié) : `tiktok.tiktok.video.publish.init` (+ `status`), `youtube.youtube.video.upload`, `instagram.instagram.media.container.create` + `instagram.instagram.post.publish`, `facebook.facebook.page.video.create`, et `postiz.postiz.media.upload` + `postiz.postiz.post.create` (mode `now`/`schedule`/`draft`). Les URLs/IDs de comptes sont configurables ; les credentials restent dans le keyring ou le compte connecté treg.
 
 ## DebugPanel (dev uniquement)
 

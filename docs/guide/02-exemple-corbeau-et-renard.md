@@ -31,9 +31,9 @@ Ouvrir le projet (**Ouvrir** sur l'accueil), puis dans **Studio** descendre jusq
 
 Résultat obtenu sur cet exemple :
 
-- **1 épisode** : « Le Flatteur rusé » ;
-- **3 scènes** : « Le Fromage de Corbeau », « L'Odeur Tentante », « Les Louanges du Renard » ;
-- **9 lignes** de narration (environ 100 mots/min, durées estimées puis réelles après synthèse).
+- **2 parties / 2 vidéos** : « Partie 1 » et « Partie 2 » (l’ancienne version produisait par erreur un seul épisode « Le Flatteur rusé » ; la règle corrigée découpe toute histoire dépassant la durée cible d’une vidéo, ici ~160 mots ≈ 96 s > 90 s) ;
+- **3 scènes** réparties sur les deux parties : « Le Fromage de Corbeau », « L'Odeur Tentante », « Les Louanges du Renard » ;
+- **9 lignes** de narration au total (environ 100 mots/min, durées estimées puis réelles après synthèse), réparties sans troncature de l’histoire.
 
 Toutes les lignes, scènes, durées et locuteurs restent éditables et réordonnables. La bible de projet (personnages, lieux, ton, époque, palette) enrichit les prompts.
 
@@ -89,6 +89,8 @@ Résultat du rendu de l'exemple :
 | YouTube Shorts | 31,7 s | idem | OK |
 
 La QA automatique vérifie dimensions, fps, codecs, faststart, durée cible, loudness/silence et extrait des images clés (`out/qa/`). La durée cible des presets est de 30–90 s ; les épisodes plus courts produisent un simple avertissement, pas une erreur bloquante.
+
+**Publication** : dans **Studio → Publication**, chaque partie/plateforme propose un titre, une description/caption, des tags/hashtags et une mention IA éditables (copie manuelle + export JSON), et peut être publiée en un clic vers les réseaux configurés dans **Réglages → Publication** (treg/Postiz/APIs directes).
 
 ![Rendu](screenshots/11-studio-rendu.png)
 

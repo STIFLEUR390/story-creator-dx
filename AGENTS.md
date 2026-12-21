@@ -9,6 +9,9 @@ Portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/
 - **IA** : profils seedés FreeLLMAPI prioritaire (`https://ia-freellmapi.applix.fr/v1`, modèle `auto`) et OpenRouter en secours (`https://openrouter.ai/api/v1`, `openrouter/auto`), mais **aucune URL d’API ni aucun modèle n’est figé** : tout est éditable dans Réglages → Fournisseurs (nom, URL, modèles texte/image/TTS, priorité, activation, clé) avec réinitialisation aux défauts et ajout d’endpoints OpenAI-compatibles. Clés API dans le keyring OS uniquement, jamais dans SQLite/exports/logs.
 - **Auth (desktop + web)** : login et mot de passe par défaut seedés au premier lancement — identifiant `admin`, mot de passe `story-creator` — stockés hachés (Argon2id), modifiables dans Réglages → Compte. Les valeurs par défaut sont dans le seed, pas en dur dans la logique.
 - **Rendu** : ffmpeg/ffprobe, 1080×1920 9:16, 30 fps, H.264/AAC 48 kHz, faststart, variantes TikTok/YouTube Shorts/Instagram Reels/Facebook Reels.
+- **Découpage multi-parties** : un conte trop long pour une seule vidéo doit produire plusieurs épisodes/parties (ex. « Le Corbeau et le Renard » = **2 parties / 2 vidéos**). Règle : durée totale estimée > 90 s (ou > seuil plateforme) ⇒ au moins 2 épisodes, chacun 55–90 s, sans troncature ; l’utilisateur peut aussi forcer le nombre de parties dans l’assistant. Ne jamais reproduire le bug d’un seul épisode qui coupe l’histoire.
+- **Métadonnées & publication** : générer pour chaque épisode/plateforme titre, description/caption, tags/hashtags, mention IA et métadonnées de publication, **éditables** et copiables pour publication manuelle. Publication automatique **en un clic** depuis Studio via les APIs réseaux sociaux configurables dans Réglages (TikTok, YouTube, Instagram, Facebook ; passerelle treg ou Postiz ou APIs directes), clés/OAuth dans le keyring, jobs de publication avec statut/retry. Voir la section treg ci-dessous.
+- **Base de données** : **SQLite** (`rusqlite`) reste la base retenue (local-first, desktop + web auto-hébergé) ; pas de Postgres/pgrust nécessaire pour le mono-utilisateur. Context7 n’a pas de lib `pgrust` ; ne changer de base que si un besoin multi-utilisateur documenté apparaît.
 - **Données** : dossier app data `story-creator` (`directories`, surcharge `STORY_CREATOR_DATA_DIR`), `story-creator.db` + `projects/<id>/`.
 - **TTS** : la doc (`docs/TTS_OFFLINE.md`, `docs/LICENSES.md`) décrit encore Piper ; l'utilisateur a indiqué vouloir utiliser **Kokoro TTS** pour la suite — mettre à jour doc et implémentation quand le TTS sera porté.
 
@@ -31,6 +34,11 @@ Prototype React/Vite local-first copié **sans `node_modules`, lockfiles ni buil
 - **Écrans** : `src/features/{dashboard,wizard,studio,settings}/` → routes `/`, `/wizard`, `/studio`, `/settings` ; composants partagés `src/components/` (`AppShell`, `JobQueue`, `StoryboardEditor`, `VideoPreview916`, `SubtitleOverlay`, `QaPanel`, `Waveform`, `ConfirmDialog`, `ui/*`) ; hooks `src/hooks/` (`useProjects`, `useWizard`, `useStudio`, `useJobs`, `useSettings`) ; store `src/store/` (Zustand pour préférences UI uniquement).
 - **Mocks et contrats** (`src/lib/`) : `db.ts` (Dexie/IndexedDB), `mock-ai.ts` (découpage déterministe, prompts, sous-titres), `mock-images.ts` (SVG déterministe + cache par hash), `mock-voice.ts` (WAV data URL + `durationMs`), `jobs.ts` (progression/logs/`AbortController`), `export.ts` (manifeste JSON + HTML autonome), `platform/{web,desktop}.ts` (adaptateur fichiers/notifications/keyring), `validation.ts`, `redaction.ts`. États métier simulés, ISR/démo « Le Corbeau et le Renard » chargée au démarrage.
 - **Portage attendu** : `features` + `components` → `packages/ui` ; hooks/store → signaux/`use_resource` ; `lib/db.ts` → SQLite `packages/api` ; `mock-ai/images/voice` → vrais providers `packages/api` ; `jobs.ts` → `JobManager` ; `platform/*` → server functions + `packages/desktop` ; `export.ts` → rendu ffmpeg. Les tests Vitest de `prototype/src/test/` servent de cas de référence, pas de suite active.
+
+## Workflow git obligatoire
+
+- **Après chaque tâche accomplie : faire un commit et un push sur la branche principale (`main`)** (`git add … && git commit -m … && git push origin main`). Ne pas laisser une tâche terminée non poussée.
+- Mettre à jour la tâche Kaneo correspondante (statut `done` via `update_task_status` avec le slug de colonne) au même moment.
 
 ## Commandes utiles
 
@@ -57,7 +65,14 @@ dx build --desktop --package desktop
 - Projet Tauri d'origine (historique, ne pas y créer les tâches DX) : **Story-Creator** — id `n7dn15nl1f9mlh18dx2auqw6`, slug `STO` (tâches STO-1 à STO-47).
 - Les tâches de portage reprennent le préfixe `DX-` (DX-0 scaffold terminé, DX-1→DX-10 dans `docs/ROADMAP.md`).
 - MCP Kaneo : `create_task` prend `projectId` (nouveau projet), `status` est le **slug de colonne** obtenu via `list_project_columns` (`to-do`, `in-progress`, `in-review`, `done`) ; `update_task_status` attend aussi ce slug ; les sous-tâches se créent via `create_task` puis `create_task_relation` (`relationType: "subtask"`, source = parent, target = enfant) ; `get_task` n'inclut pas les champs custom (`get_task_custom_field_values`).
-- Arborescence des tâches créée dans Kaneo : DX-0 (scaffold, Done), DX-1 fondations backend, DX-2 fournisseurs IA, DX-3 moteur narratif, DX-4 production média (TTS Kokoro), DX-5 montage/rendu/QA, DX-6 UI Dioxus, DX-7 desktop natif, DX-8 web + déploiement Dokploy + tests navigateur, DX-9 qualité/CI/release/docs, DX-10 validation E2E, DX-11 auth par défaut, DX-12 défauts éditables (URLs API/modèles/presets).
+- Arborescence des tâches créée dans Kaneo : DX-0 (scaffold, Done), DX-1 fondations backend, DX-2 fournisseurs IA, DX-3 moteur narratif, DX-4 production média (TTS Kokoro), DX-5 montage/rendu/QA, DX-6 UI Dioxus, DX-7 desktop natif, DX-8 web + déploiement Dokploy + tests navigateur, DX-9 qualité/CI/release/docs, DX-10 validation E2E, DX-11 auth par défaut, DX-12 défauts éditables (URLs API/modèles/presets), DX-13 découpage multi-parties, DX-14 métadonnées de publication manuelle, DX-15 publication automatique réseaux sociaux (treg/APIs configurables).
+
+## treg MCP et publication réseaux sociaux
+
+- **treg** (`treg` MCP, `https://treg.to/mcp/`) expose un catalogue d’APIs et de modèles ; utiliser `catalog_search` → `catalog_get` → `call` (chiffrer avant tout appel payant ; les endpoints sociaux ci-dessous sont gratuits avec compte connecté).
+- Endpoints catalogués pour la publication : `tiktok.tiktok.video.publish.init` (+ `tiktok.tiktok.publish.status`), `youtube.youtube.video.upload`, `instagram.instagram.media.container.create` + `instagram.instagram.post.publish`, `facebook.facebook.page.video.create`, et la passerelle multi-réseaux `postiz.postiz.media.upload` + `postiz.postiz.post.create` (type `now`/`schedule`/`draft`). Dans l’app, l’utilisateur configure dans Réglages → Publication : provider actif (treg/Postiz/API directe), URL d’API, compte/ID de chaîne, clé/OAuth (keyring), visibilité par défaut.
+- **Métadonnées manuelles** : générer titre, description/caption, tags/hashtags, mention contenu IA par épisode et par plateforme, éditables et copiables (boutons copier) + export JSON, même sans publication automatique connectée.
+- **Publication en un clic** : depuis Studio, le job de publication utilise les métadonnées de l’épisode, le MP4 rendu et la config du compte ; suivi progression/erreurs/retry, aucun secret dans SQLite/exports/logs.
 
 ## Hébergement web (Dokploy) et tests navigateur
 

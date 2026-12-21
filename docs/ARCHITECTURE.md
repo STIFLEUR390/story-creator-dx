@@ -50,7 +50,7 @@ Règle : aucun composant n'appelle une server function directement ; il passe pa
 | `presets.rs` | CRUD styles, lieux, profils de voix ; catalogue de voix TTS françaises. |
 | `prompts.rs` | Constructeur de prompt d'image cohérent (style + ton/époque/palette + personnages + lieux + contraintes), hash de prompt et rafraîchissement des prompts du storyboard. |
 | `bible.rs` | Bible de projet (ton, époque, palette, style), CRUD personnages ; mutations => prompts rafraîchis + manifeste synchronisé. |
-| `script.rs` | Découpage LLM via `genai` (JSON schema épisodes/scènes/lignes) et édition manuelle (CRUD, réordonnancement, regénération de ligne). |
+| `script.rs` | Découpage LLM via `genai` (JSON schema épisodes/scènes/lignes) en **plusieurs parties** (validation durée/couverture : ex. Corbeau = 2 épisodes), et édition manuelle (CRUD, réordonnancement, regénération de ligne). |
 | `storyboard.rs` | Calcul `N = ceil(durée/3,6 s)`, répartition par scène, prompts par image, édition/regénération prompt & image, focus 9:16, détection des images obsolètes. |
 | `images.rs` | Génération d'images `/images` (OpenRouter) et `/images/generations` (OpenAI-compatible), cache, retries/backoff, concurrence 3. |
 | `tts.rs` | Synthèse `/audio/speech`, cache `cache/tts` par hash, durée exacte ffprobe, fallback providers. |
@@ -62,13 +62,15 @@ Règle : aucun composant n'appelle une server function directement ; il passe pa
 | `soundtrack.rs` | Nappe synthétique ffmpeg (drone + bruit rose filtré), musique importée boucle/coupure, ducking, loudnorm deux passes -16 LUFS, aperçu/mix. |
 | `review.rs` | Planche contact ffmpeg par épisode (grille + mapping cellules) et statuts/marqueurs de revue visuelle. |
 | `platform.rs` | Presets plateformes (encodage, safe zones, métadonnées) et presets d'animation/project animation + overrides scène. |
+| `publication.rs` | Génération/édition des métadonnées de publication par épisode et plateforme : titre, description/caption, tags/hashtags, mention IA, export JSON, copie manuelle. |
+| `social.rs` | Publication automatique un clic : connecteurs configurables (treg/Postiz/APIs directes TikTok, YouTube, Instagram, Facebook), OAuth/keys via keyring, jobs de publication, statut/retry, stockage des références publiées. |
 | `subtitles.rs` | Styles ASS projet, détection polices, découpage safe zones et génération `.ass` (overlays titre/CTA). |
 | `render.rs` | Moteur ffmpeg : recadrage/focus 9:16, Ken Burns, xfade, normalisation fps/setsar, mix audio, H.264/AAC faststart, exports multi-plateformes. |
 | `qa.rs` | Validation rendu : ffprobe dimensions/fps/codecs/bitrate/faststart, frames clés, checks safe zones/shot durations/revue et erreurs/avertissements. |
 | `ai_http.rs` | Client HTTP partagé (timeout 180 s, retries/backoff, mapping d'erreurs 401/402/429/5xx). |
-| `models.rs` | Types serde partagés (`Project`, `Job`, `ProviderConfig`, `StylePreset`, `TtsSynthesizeResult`, etc.). |
+| `models.rs` | Types serde partagés (`Project`, `Job`, `ProviderConfig`, `StylePreset`, `TtsSynthesizeResult`, `PublicationMetadata`, `SocialAccount`, `PublicationJob`, etc.). |
 | `error.rs` | `ApiError { code, message }` sérialisable et convertible en statut HTTP pour les server functions. |
-| `api/` | Server functions Dioxus par domaine (`auth`, `projects`, `jobs`, `settings`, `providers`, `styles`, `media`, `bible`, `script`, `storyboard`, `voice`, `local_tts`, `pronunciation`, `library`, `production`, `review`, `soundtrack`, `platform`, `subtitles`, `render`). |
+| `api/` | Server functions Dioxus par domaine (`auth`, `projects`, `jobs`, `settings`, `providers`, `styles`, `media`, `bible`, `script`, `storyboard`, `voice`, `local_tts`, `pronunciation`, `library`, `production`, `review`, `soundtrack`, `platform`, `subtitles`, `render`, `publication`, `social`). |
 
 Les server functions sont le seul point d'entrée du backend : elles valident les entrées à la frontière (voir `security.rs`) et délèguent aux modules métier. Côté client, elles sont appelées comme des fonctions `async` Rust ; côté serveur, Dioxus expose les endpoints HTTP correspondants (`/api/...`) sur l'application Axum.
 
@@ -205,6 +207,8 @@ settings (clé/valeur globale)
 | `characters` | Personnages / bible projet | description et marqueurs visuels réutilisés dans les prompts. |
 | `style_presets` | Presets narratifs/visuels | `prompt_prefix`, `prompt_suffix`, builtin. |
 | `platform_presets` | Presets plateformes | format, fps, durées min/max, safe zones et métadonnées JSON. |
+| `publication_metadata` | Métadonnées de publication | par épisode/plateforme : titre, description/caption, tags/hashtags, mention IA, éditables. |
+| `social_accounts` / `publications` | Comptes et historique de publication | provider (treg/Postiz/API directe), URLs/IDs configurables, référence de clé keyring, job lié, statut, URL publiée, erreur. **Aucun secret en base.** |
 | `assets` | Médias du projet | type, chemin relatif, mime, taille, durée, dimensions, hash, métadonnées. |
 | `voice_profiles` | Profils de voix off | fournisseur, modèle, voix, langue, instructions, paramètres JSON. |
 | `provider_configs` | Fournisseurs OpenAI-like | nom, `base_url`, modèles/capacités JSON, défaut. **Jamais de clé API.** |
@@ -227,7 +231,7 @@ Tous les travaux longs passent par `JobManager` : l'UI n'attend jamais un traite
 - `JobStatus` : `queued`, `running`, `done`, `error`, `cancelled`.
 - `JobManager` : registre de handlers par type de job (`register_handler`), sémaphore de concurrence (4 par défaut), threads OS dédiés, `JobContext` fournissant `progress()`, `log()`, `cancelled()` / `check_cancelled()`.
 - Persistance dans `jobs` / `job_logs`.
-- **Notification UI (Dioxus)** : les jobs sont des ressources serveur ; l'UI lit l'état via `jobs_list` / `job_get` / `job_logs` dans un `use_resource` rafraîchi par intervalle (1 s pendant qu'un job actif existe) ou par un endpoint SSE Axum (`/api/jobs/events`) qui pousse `job://updated` et `job://log` équivalents. Aucun événement natif Tauri n'est utilisé.
+- **Notification UI (Dioxus)** : les jobs sont des ressources serveur ; l'UI lit l'état via `jobs_list` / `job_get` / `job_logs` dans un `use_resource` rafraîchi par intervalle (1 s pendant qu'un job actif existe) ou par un endpoint SSE Axum (`/api/jobs/events`) qui pousse `job://updated` et `job://log` équivalents. Aucun événement natif Tauri n'est utilisé. Les jobs couvrent aussi la publication sociale (`publish`).
 - `cancel` est coopératif : le handler vérifie `check_cancelled()` ; un job encore en attente passe immédiatement à `cancelled`. Pour le rendu, le process ffmpeg est arrêté (SIGTERM/SIGKILL) et le fichier partiel supprimé.
 - `retry` remet en file un job `error` ou `cancelled` en conservant type et payload.
 - Au démarrage, `JobManager::recover()` remet les jobs `running` en `queued` et relance tous les jobs en attente.
@@ -267,7 +271,7 @@ Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-f
 ## 7bis. Bible, scénario et storyboard
 
 - **Bible** : `projects.tone/era/palette/style_preset_id` + `characters` (nom, description, marqueurs visuels/tenue, voix) + `locations` (nom, description, marqueurs). Toute modification d'une fiche, d'un lieu, du style ou des champs de bible rafraîchit les prompts des scènes et plans du projet ; les images déjà générées deviennent obsolètes (`needs_regeneration` vrai quand `image_generated_prompt_hash != prompt_hash`).
-- **Découpage LLM** (`script_split_text`) : `genai` avec schéma JSON strict ; cible d'épisodes `round(mots_source / 300)` (1800 mots => 6 épisodes), 55–90 s, 15–21 lignes courtes, présent oral, bible injectée dans le prompt système. Remplace les épisodes du projet en transaction, estime la durée d'une ligne à ~100 mots/min (`mots × 600 ms`), associe les locuteurs aux personnages de la bible, synchronise le manifeste.
+- **Découpage LLM multi-parties** (`script_split_text`) : `genai` avec schéma JSON strict ; cible d'épisodes `max(round(mots_source / 300), ceil(duree_estimee / duree_cible))` (1800 mots => 6 épisodes), et **au moins 2 parties dès que la durée totale estimée dépasse la durée maximale plateforme (par défaut 90 s)** — ex. « Le Corbeau et le Renard » (~160 mots ≈ 96 s) doit produire **2 épisodes/parties** ; chaque épisode 55–90 s, 15–21 lignes courtes, présent oral, bible injectée dans le prompt système. Le nombre de parties peut être imposé par l'utilisateur dans l'assistant (auto ou manuel). Remplace les épisodes du projet en transaction, estime la durée d'une ligne à ~100 mots/min (`mots × 600 ms`), associe les locuteurs aux personnages de la bible, synchronise le manifeste. **Validation post-génération** : chaque partie non vide, couverture complète du texte source sans troncature, ordre narratif continu ; en cas d'échec du schéma/durée, retry LLM puis découpage déterministe de secours.
 - **Édition manuelle** : CRUD épisodes/scènes/lignes, réordonnancement validé (listes exactes), regénération LLM d'une ligne avec contexte (ligne précédente/suivante + bible). Toute mutation met à jour les durées d'épisode, recalcule les descriptions/prompts des plans de la scène concernée et réécrit `manifest.json`.
 - **Storyboard** : `N = ceil(durée_audio_épisode / 3600 ms)` images, répartition par scène proportionnelle aux durées (au moins 1 si possible), fenêtres temporelles contiguës `start_ms/end_ms/duration_ms`, description concrète par plan (description de scène + extrait de narration), prompt = style + bible + description + composition verticale centrée + suffixe anti-texte/filigrane/anachronisme. Table `storyboard_shots` : `prompt`, `prompt_hash`, `image_asset_id`, `image_generated_prompt_hash`, `crop_focus_x/y` (0..1), `needs_regeneration` calculé.
 - **Regénération image** : utilise le même pipeline que la génération d'images (fallback providers, cache), copie le résultat dans `projects/<id>/media/img/storyboard/<shot>-<hash>.<ext>`, crée un asset image et met à jour le plan ; l'ancien asset/fichier est remplacé.
@@ -280,6 +284,12 @@ Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-f
 - **Images par lots** (`storyboard_generate_episode_images`) : sélectionne les plans sans image, obsolètes ou au fichier manquant (ou `shotIds`/`force`), traite par lots de 3 maximum via le pipeline images (cache/retries/fallback), copie immédiatement en PNG canonique `media/img/<ep>-<NN>.png` (ex. `01-05.png`), met à jour asset + `image_generated_prompt_hash` + revue remise à `pending`, renvoie un résumé compact chemins/erreurs. Reprise : seules les images manquantes/obsolètes sont retraitées ; les timeouts réseau sont retentés avec backoff.
 - **Bande son** (`soundtrack_*`) : configuration par épisode (`soundtracks`, incluse au manifeste) : mode `none|synth|music`, asset musique, boucle, ducking, volumes voix/musique en dB, fades, fréquence/bruit de la nappe, cible -16 LUFS. Nappe générée en cache par ffmpeg (`sine` + `anoisesrc color=pink` filtré + fades). Mixage : concaténation des WAV de lignes, fond bouclé/coupé à la durée voix avec fades, `sidechaincompress` voix→musique, volumes, loudnorm deux passes (`I=-16:TP=-1.5:LRA=11` mesuré puis linéaire) vers `out/<ep>-mix.wav`. Aperçu MP3 15 s max en data URL pour lecture UI.
 - **Revue visuelle** (`review_*`) : `storyboard_shots.review_status` (`pending|approved|rejected`) et `review_flags_json` (`off_topic`, `duplicate`, `watermark`, `low_quality`), remis à `pending` quand l'image/prompt change. Planche contact ffmpeg (`out/<ep>-contact-sheet.png`) : grille 4 colonnes max, cellules 216×384, mapping `shotId → ligne/colonne/x/y`, positions manquantes signalées, image renvoyée en data URL pour affichage dans `/studio`.
+
+## 7ter bis. Publication manuelle et automatique
+
+- **Métadonnées de publication** (`publication_*`) : pour chaque épisode et chaque plateforme (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels), génération via LLM (ou heuristique de secours) d'un titre, d'une description/caption, de tags/hashtags, d'une mention « contenu généré par IA » et des réglages de visibilité par défaut. Tout est éditable dans Studio → Publication, copiable en un clic et exporté dans `out/<ep>-<slug>.metadata.json`. Les métadonnées sont incluses dans le manifeste/export ZIP (sans secrets).
+- **Comptes sociaux configurables** (`social_accounts_*`) : dans **Réglages → Publication**, l'utilisateur choisit le provider et configure ses endpoints/URLs, IDs de comptes/pages/chaînes, visibilité par défaut et credentials OAuth/API (stockés dans le keyring OS, jamais en base). Providers supportés : **treg MCP** (APIs cataloguées `tiktok.tiktok.video.publish.init`, `youtube.youtube.video.upload`, `instagram.instagram.media.container.create`+`instagram.instagram.post.publish`, `facebook.facebook.page.video.create`, ou passerelle multi-réseaux `postiz.postiz.media.upload`+`postiz.postiz.post.create`), **Postiz** et **APIs officielles directes**. Aucune URL/endpoint n'est figé.
+- **Publication un clic** (`publication_publish`) : depuis Studio, sélection des plateformes puis clic **Publier** ; un job `publish` est créé (file de jobs : progression, logs, annulation/retry). Le job lit les métadonnées éditées, le MP4 rendu (`out/<ep>-<slug>.mp4`), l'asset/l'URL publique nécessaire (upload/média si l'API l'exige) et appelle le provider configuré ; le statut et l'URL publiée sont enregistrés dans `publications`. En cas d'erreur (OAuth expiré, quota, vidéo en transcodage), message clair + retry. La publication manuelle reste toujours possible sans compte connecté (copier/coller des métadonnées + fichier MP4).
 
 ## 7quater. Montage, sous-titres, animations et QA
 
@@ -305,6 +315,10 @@ Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-f
 - **Mises à jour manuelles** : aucune vérification ni installation au démarrage. Les server functions `update_check` et `update_install` sont appelées uniquement par le bouton **Réglages → Mises à jour** (timeout 30 s, redémarrage après installation). Le téléchargement pointe vers GitHub Releases et vérifie la signature avant installation. La clé privée de signature ne doit jamais être commitée.
 - **DebugPanel (dev uniquement)** : wrapper `api_client` journalisant les appels et événements runtime, avec redaction des champs sensibles ; compilé uniquement en debug.
 
+## 7sexies. Base de données
+
+**SQLite** (`rusqlite`, fichier `story-creator.db`, migrations versionnées) reste la base unique pour le desktop et la version web auto-hébergée mono-utilisateur. Context7 n'expose pas de bibliothèque `pgrust` ; aucune migration vers PostgreSQL n'est prévue — un passage ultérieur à PostgreSQL/pgrust ne se justifierait que pour un vrai multi-utilisateur/multi-tenant (à documenter avant tout changement).
+
 ## 8. Sécurité et robustesse
 
 Bonnes pratiques appliquées : validation aux frontières (server functions), anti-SSRF, anti-path-traversal, anti-zip-bomb, moindre privilège.
@@ -314,7 +328,7 @@ Bonnes pratiques appliquées : validation aux frontières (server functions), an
 - **Réseau / SSRF** : URLs providers et téléchargements d'images validées (http(s) uniquement, pas d'identifiants, blocage loopback/privé/link-local/métadonnées/CGNAT/IPv6 ULA, hôtes `.local`/`.internal`), résolution DNS contrôlée avant requête, redirections limitées à la même origine (sauf URLs fixes du catalogue Piper), téléchargement d'images distant en HTTPS uniquement, data URI limitées aux images et à 8 Mo.
 - **Import de projets** : archive bornée (10 000 entrées, 5 Mo de manifeste, 200 Mo/fichier, 500 Mo décompressés), liens symboliques refusés, seules les entrées `media/` sont extraites, chemins d'assets du manifeste revalidés, styles d'animation filtrés sur listes blanches avant ffmpeg, rollback/suppression du dossier en cas d'échec.
 - **Médias et processus** : lecture limitée et containment vérifié pour aperçu/suppression ; chemins binaires ffmpeg/ffprobe validés comme fichiers exécutables ; `Command::new` toujours appelé avec arguments séparés (aucun shell).
-- **Secrets** : aucune clé API dans SQLite, les manifests ou les exports ; clés dans le keyring OS, fallback env documenté, redaction des arguments sensibles dans `api_client`/DebugPanel, aucune télémétrie réseau hors providers configurés.
+- **Secrets** : aucune clé API ni jeton OAuth social dans SQLite, les manifests ou les exports ; clés et tokens dans le keyring OS, fallback env documenté, redaction des arguments sensibles dans `api_client`/DebugPanel, aucune télémétrie réseau hors providers/APIs configurés. Les URLs de publication et endpoints sont validés comme les URLs providers (SSRF) et configurables dans Réglages.
 - **Robustesse** : erreurs sérialisées `{ code, message }` (custom error implémentant `Serialize + Deserialize + AsStatusCode` pour Dioxus fullstack), écriture atomique des manifests et fichiers cache, transactions pour les migrations SQL.
 
 ## 8 bis. Hébergement web (Dokploy) et tests navigateur

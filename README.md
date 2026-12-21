@@ -12,11 +12,12 @@ Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans
 
 - **Gestion multi-projets** (`/`) : jaquette, plateformes, statut d’avancement, recherche, archivage, duplication, suppression, import de texte (collé ou fichier `.txt`/`.md`), import/export ZIP.
 - **Assistant de création** (`/wizard`) : cadrage (plateforme, format/durée, style, animations, voix locale hors ligne par défaut ou cloud en secours, sous-titres, musique, estimations de coût/temps — 0 € pour le TTS local) → scénario → storyboard → génération voix/images/bande son → rendu, avec confirmation obligatoire avant chaque génération lourde.
-- **Moteur narratif** : bible projet (personnages, lieux, ton, époque, palette, style), découpage LLM en épisodes/scènes/lignes, édition manuelle, storyboard `ceil(durée / 3,6 s)` avec mapping scène → image → durée, prompts cohérents et regénération ciblée.
+- **Moteur narratif** : bible projet (personnages, lieux, ton, époque, palette, style), découpage LLM en **plusieurs parties/épisodes** (règle : durée totale > 90 s ⇒ au moins 2 vidéos ; « Le Corbeau et le Renard » = 2 parties), scènes/lignes, édition manuelle, storyboard `ceil(durée / 3,6 s)` avec mapping scène → image → durée, prompts cohérents et regénération ciblée.
 - **Production média** : voix off ligne par ligne avec cache/reprise/timings — **TTS local Piper hors ligne** (voix FR téléchargeables à la demande dans Réglages → Voix, vérifiées SHA-256, sans clé API) et fournisseurs cloud en secours —, **lexique de prononciation par projet** (réécritures orthographiques / IPA appliquées au moteur seul, aperçu par ligne, import/export JSON, regénération ciblée), génération d’images par lots de 3 avec cache et retries, bibliothèque locale (favoris, aperçu, remplacement, suppression sûre), bande son (nappe synthétique ou musique importée, ducking, loudnorm -16 LUFS), planches contact et revue visuelle.
 - **Sous-titres ASS** : style par projet (police, taille, contour, couleurs, marges), safe zones par plateforme, découpage automatique, templates base / surlignage / kinétique, overlays titre/CTA.
 - **Studio & rendu** (`/studio`, écran unique de production) : bible, médias, scénario, édition visuelle des plans avec vignettes, narration/sous-titres par plan, aperçu audio par ligne, aperçu vidéo ffmpeg, regénération/remplacement d’images, transitions/animations, bande son, file de jobs avec progression, logs, annulation effective (arrêt du process ffmpeg et suppression du fichier partiel) et reprise.
-- **Exports plateformes** : TikTok, YouTube Shorts, Instagram Reels et Facebook Reels en 1080×1920, 30 fps, H.264/AAC 48 kHz, ~8 Mb/s, `faststart`, 30–90 s ; variantes multiples par épisode.
+- **Exports plateformes** : TikTok, YouTube Shorts, Instagram Reels et Facebook Reels en 1080×1920, 30 fps, H.264/AAC 48 kHz, ~8 Mb/s, `faststart`, 30–90 s ; variantes multiples par épisode et par partie.
+- **Métadonnées & publication** : titre, description/caption, tags/hashtags et mention IA proposés par épisode/plateforme, éditables et copiables pour publication manuelle (export JSON), et **publication automatique en un clic** via des APIs sociales configurables dans Réglages (treg MCP, Postiz ou APIs TikTok/YouTube/Instagram/Facebook directes ; URL, comptes et clés/OAuth modifiables, secrets dans le keyring).
 - **QA automatique** : ffprobe (dimensions, fps, codecs, bitrate, faststart, durée), 3 frames clés, détection de plans noirs, images figées et silences, safe zones, durées de plans, marqueurs de revue ; erreurs bloquantes et avertissements dans l’UI.
 - **Réglages complets** (`/settings`) : fournisseurs IA et clés masquées, styles, voix locales téléchargeables (Piper, progression/annulation/reprise) et profils cloud, plateformes/animations, langue et thème, diagnostics ffmpeg/ffprobe + espace disque/permissions, échantillons chat/image/TTS avec aperçu, notifications système, mises à jour manuelles, page À propos/Licences.
 - **Multi-plateformes** : le même code UI Rust (`packages/ui`) et la même API de server functions (`packages/api`) alimentent le desktop (`packages/desktop`) et le web (`packages/web`, Axum côté serveur) ; `packages/mobile` est réservé pour plus tard.
@@ -72,6 +73,20 @@ cargo test --workspace
 ```
 
 Build de distribution (desktop) : `dx bundle --desktop --package desktop` (desktop, web et mobile partagent les mêmes crates `ui`/`api`).
+
+## Découpage en parties multiples
+
+Un récit ne doit jamais être tronqué dans une seule vidéo quand il dépasse la durée d’un épisode. Le moteur de découpage estime la durée totale (~100 mots/min) et découpe en **plusieurs parties/épisodes** de 55–90 s : par exemple « Le Corbeau et le Renard » doit produire **2 parties (2 vidéos)**, chacune avec son storyboard, ses images, sa voix et son rendu. L’assistant permet aussi de fixer manuellement le nombre de parties ; le nombre d’épisodes générés et la couverture complète du texte source sont vérifiés par validation/tests.
+
+Base de données retenue : **SQLite** (`rusqlite`) pour le local-first desktop + web mono-utilisateur (pas de Postgres/pgrust nécessaire).
+
+## Publication sur les réseaux sociaux
+
+- **Manuelle** : chaque épisode/plateforme génère un titre, une description/caption, des tags/hashtags et une mention « contenu généré par IA », éditables dans Studio et copiables en un clic (ou export JSON `metadata.json`).
+- **Automatique (un clic)** : depuis Studio, publier un épisode rendu sur TikTok, YouTube Shorts, Instagram Reels et/ou Facebook Reels via un connecteur configuré dans **Réglages → Publication**. Options :
+  - **treg MCP** (catalogue d’APIs) : `tiktok.tiktok.video.publish.init`, `youtube.youtube.video.upload`, `instagram.instagram.media.container.create` + `instagram.instagram.post.publish`, `facebook.facebook.page.video.create`, ou passerelle multi-réseaux `postiz.postiz.media.upload` + `postiz.postiz.post.create` (`now`/`schedule`/`draft`) ;
+  - **Postiz** ou **APIs officielles directes** (TikTok Content Posting, YouTube Data API, Meta Graph/Instagram) avec URL/endpoints, IDs de comptes/pages et clés/OAuth **configurables dans Réglages** (issues du keyring, jamais dans les projets/exports/logs).
+  - La publication passe par la file de jobs (progression, statut, retry, journal) ; les métadonnées et résultats (URL de publication) sont conservés avec l’épisode.
 
 ## Connexion par défaut (desktop et web)
 

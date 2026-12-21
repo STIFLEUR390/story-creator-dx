@@ -12,7 +12,7 @@ Story Creator DX est une application multi-plateformes Rust (Dioxus 0.7.1 fullst
 - **Langue** : interface et voix off en français au MVP ; le modèle de données prévoit une langue par projet.
 - **Usage personnel** : pas de multi-utilisateur, pas de synchronisation, priorité à la qualité de rendu et à la simplicité du parcours.
 
-Hors périmètre MVP : édition collaborative, publication automatique sur les plateformes, entraînement de modèles, moteur de rendu distribué.
+Hors périmètre MVP : édition collaborative, entraînement de modèles, moteur de rendu distribué. La **publication manuelle assistée** (métadonnées prêtes à copier) et la **publication automatique optionnelle en un clic** vers les réseaux configurés sont dans le périmètre (la publication automatique nécessite des comptes/API configurés dans Réglages).
 
 ## 1 bis. Accès et authentification
 
@@ -46,7 +46,7 @@ Principes :
 
 1. L'utilisateur colle un texte long (conte, nouvelle, script) ou saisit un résumé.
 2. Il choisit la langue (français par défaut), le style narratif/visuel, le nombre d'épisodes cible ou laisse l'application découper selon la durée.
-3. L'application crée le projet et lance la génération du découpage en épisodes (via LLM configuré).
+3. L'application crée le projet et lance la génération du découpage en épisodes/parties (via LLM configuré). Règle : si la durée totale estimée dépasse la durée maximale d'une vidéo (90 s par défaut), le récit est découpé en **plusieurs parties** (ex. « Le Corbeau et le Renard » ⇒ 2 parties / 2 vidéos), sans troncature ; l'utilisateur peut imposer le nombre de parties.
 
 ### 3.3 Cadrage plateforme / style / durée / voix / sous-titres / musique
 
@@ -64,7 +64,7 @@ Validation avant poursuite : les réglages minimaux (plateforme, style, voix) so
 
 ### 3.4 Génération scénario + storyboard
 
-- Découpage du récit en épisodes de 55–90 s, puis en scènes et lignes de narration courtes (~100 mots/min, 15–21 phrases par épisode), au présent, dans un style oral, sans trahir l'histoire.
+- Découpage du récit en épisodes/parties de 55–90 s (jamais un seul épisode si l'histoire dépasse la durée cible ; couverture complète du texte vérifiée), puis en scènes et lignes de narration courtes (~100 mots/min, 15–21 phrases par épisode), au présent, dans un style oral, sans trahir l'histoire.
 - Calcul du nombre d'images par épisode à partir de la durée audio réelle (`ceil(durée / 3.6)`), répartition par scène, génération d'un prompt par image (style fixe + description concrète + composition verticale centrée + consignes « sans texte, sans signature, sans objets modernes »).
 - Mapping scène → image → durée affiché sous forme de storyboard.
 
@@ -81,7 +81,8 @@ Validation avant poursuite : les réglages minimaux (plateforme, style, voix) so
 - Sous-titres ASS générés depuis les timings réels, avec safe zones par plateforme.
 - Montage ffmpeg : 1080×1920, H.264 + AAC 48 kHz, faststart, animations (mouvements/transitions) et mixage voix/musique.
 - QA automatique du rendu : durée, résolution, pistes audio/vidéo, sous-titres, échantillon visuel.
-- Export d'une vidéo par épisode et par plateforme, avec métadonnées de publication proposées. L'export du projet en zip reste disponible séparément pour la sauvegarde.
+- Export d'une vidéo par épisode/partie et par plateforme, avec métadonnées de publication proposées (titre, description/caption, tags/hashtags, mention IA) éditables et copiables, export JSON. L'export du projet en zip reste disponible séparément pour la sauvegarde.
+- **Publication réseaux sociaux** : manuelle (copier/coller métadonnées + MP4) ou automatique en un clic depuis Studio via un compte/provider configuré dans Réglages (treg MCP, Postiz ou API officielles TikTok/YouTube/Instagram/Facebook ; URLs/endpoints, IDs et clés modifiables, secrets keyring), avec job de publication, statut et retry.
 
 ## 4. Mode local-first et modèle de données
 
