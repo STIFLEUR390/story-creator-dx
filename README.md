@@ -112,6 +112,10 @@ Le projet utilise une API **compatible OpenAI** avec deux profils seedés, dans 
 - Profils de voix françaises seedés (`nova`/`alloy`/`shimmer`, `model: "auto"`) + catalogue de voix ; synthèse via `/audio/speech` avec cache disque et durée exacte ffprobe.
 - Images retournées en JPEG/PNG converties en PNG canonique côté pipeline ; reprises et cache par hash.
 
+## Prototype de référence
+
+Le dossier [`prototype/`](prototype/) contient le prototype React/Vite fourni comme guide visuel et fonctionnel (sans `node_modules` ni lockfiles) : parcours, états, composants, mocks et contrat de design (`DESIGN-HANDOFF.md`, `DESIGN-MANIFEST.json`). Il ne fait pas partie du workspace Cargo.
+
 ## Documentation
 
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md) — guide utilisateur, dépannage, presets plateformes, modèle de données.
