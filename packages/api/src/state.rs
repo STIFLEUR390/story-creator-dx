@@ -11,6 +11,7 @@ pub struct AppState {
     pub db: Arc<Mutex<Connection>>,
     pub paths: StoragePaths,
     pub jobs: Arc<JobManager>,
+    pub http: reqwest::Client,
 }
 
 impl AppState {
@@ -20,7 +21,14 @@ impl AppState {
         let db = Arc::new(Mutex::new(connection));
         let emitter: EventEmitter = Arc::new(|_, _| {});
         let jobs = Arc::new(JobManager::new(Arc::clone(&db), emitter));
-        Ok(Self { db, paths, jobs })
+        let http = crate::ai_http::ai_http_client()
+            .map_err(|error| ApiError::internal(format!("Client HTTP: {error}")))?;
+        Ok(Self {
+            db,
+            paths,
+            jobs,
+            http,
+        })
     }
 
     pub fn lock_db(&self) -> ApiResult<MutexGuard<'_, Connection>> {

@@ -306,9 +306,13 @@ pub async fn job_retry(id: String) -> ApiResult<Job> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::{CreateLocationInput, PromptBuildInput};
     use crate::{
+        location_create, location_delete, locations_list, prompt_build_image,
+        provider_generate_text, provider_reset_defaults, provider_test_connection, providers_list,
         settings_binaries_diagnostic, settings_delete, settings_get, settings_set,
-        settings_set_binary_path, settings_system_diagnostic,
+        settings_set_binary_path, settings_system_diagnostic, style_presets_list, tts_list_voices,
+        voice_profiles_list,
     };
 
     #[test]
@@ -333,6 +337,55 @@ mod tests {
             projects_overview().await.unwrap()[0].status_code,
             "script_pending"
         );
+
+        let styles = style_presets_list().await.unwrap();
+        assert_eq!(styles.len(), 5);
+        let providers = providers_list().await.unwrap();
+        assert!(providers.iter().any(|provider| provider.id == "freellmapi"));
+        assert!(providers
+            .iter()
+            .all(|provider| !provider.has_api_key
+                || provider.api_key_source.as_deref() == Some("env")));
+        assert!(
+            provider_test_connection("local-piper".into())
+                .await
+                .unwrap()
+                .ok
+        );
+        assert!(provider_generate_text(crate::models::ProviderTextRequest {
+            prompt: "  ".into(),
+            ..Default::default()
+        })
+        .await
+        .is_err());
+        assert!(provider_reset_defaults().await.unwrap().len() >= 3);
+        assert!(!tts_list_voices().await.unwrap().is_empty());
+        assert!(!voice_profiles_list(None).await.unwrap().is_empty());
+
+        let location = location_create(CreateLocationInput {
+            project_id: project.id.clone(),
+            name: "Village".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            locations_list(Some(project.id.clone()))
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        let built = prompt_build_image(PromptBuildInput {
+            project_id: project.id.clone(),
+            description: "Awa marche vers le fleuve".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        assert!(built.prompt.contains("Composition verticale 9:16"));
+        assert!(built.prompt.contains("Village"));
+        location_delete(location.id).await.unwrap();
 
         let updated = project_update(
             project.id.clone(),

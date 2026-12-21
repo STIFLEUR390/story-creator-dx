@@ -20,7 +20,7 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 
 - **DX-0 — Scaffold workspace** : workspace Dioxus 0.7.1, crates `ui`/`api`/`web`/`desktop`/`mobile`, `dx serve` fonctionnel, documentation adaptée. **Terminé.**
 - **DX-1 — Fondations backend** : `packages/api` (AppState, SQLite + migrations 0001→0007, stockage, file de jobs, binaires ffmpeg/Piper, security, models/error), server functions projets/jobs/settings, tests migrations/stockage/jobs/sécurité. **Porté** (31 tests backend).
-- **DX-2 — Fournisseurs IA** : providers, secrets keyring, `genai`, images, TTS cloud, presets/prompts/bible. **À porter.**
+- **DX-2 — Fournisseurs IA** : providers, secrets keyring, `genai`, images, TTS cloud, presets/prompts. **Porté** (CRUD providers, test connexion, fallback priorité, genai JSON structuré, secrets keyring/env, images/TTS cloud avec cache et retries, styles/lieux/voix/prompts ; 52 tests backend).
 - **DX-3 — Moteur narratif** : script LLM, édition manuelle, storyboard, prompts, régénération. **À porter.**
 - **DX-4 — Production média** : voix off + Piper local + lexique, bibliothèque, lots d'images, bande son, revue/planches contact. **À porter.**
 - **DX-5 — Montage & QA** : sous-titres ASS, animations, plateformes, moteur ffmpeg, QA, annulation effective, aperçu. **À porter.**
@@ -39,6 +39,7 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 
 - DX-0 scaffold Dioxus 0.7.1 : **terminé** (workspace 5 crates, `Cargo.toml`, docs adaptées).
 - DX-1 fondations backend : **porté** dans `packages/api` (AppState, SQLite/migrations, stockage/manifeste/ZIP, JobManager, binaires ffmpeg/ffprobe/Piper, security, server functions projets/jobs/settings, tests).
+- DX-2 fournisseurs IA et médias cloud : **porté** dans `packages/api` (providers + clés keyring/env, texte genai JSON, images/TTS cloud avec cache, retries et fallback, presets styles/lieux/voix, prompts).
 - Fonctionnalités métier : **à porter** depuis `STIFLEUR390/story-creator` (phases 0 à 7 et v1.5 terminées côté Tauri ; voir l'historique dans ce dépôt).
 - Documentation : copiée et adaptée à Dioxus (`README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ROADMAP.md`, guides, licences, sécurité).
 - GitHub : description et topics alignés sur le portage Dioxus.

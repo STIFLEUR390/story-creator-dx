@@ -4,11 +4,23 @@ pub mod error;
 pub mod models;
 
 #[cfg(feature = "server")]
+mod ai_http;
+#[cfg(feature = "server")]
 mod binaries;
 #[cfg(feature = "server")]
 mod db;
 #[cfg(feature = "server")]
+mod images;
+#[cfg(feature = "server")]
 mod jobs;
+#[cfg(feature = "server")]
+mod presets;
+#[cfg(feature = "server")]
+mod prompts;
+#[cfg(feature = "server")]
+mod providers;
+#[cfg(feature = "server")]
+mod secrets;
 #[cfg(feature = "server")]
 mod security;
 #[cfg(feature = "server")]
@@ -17,6 +29,8 @@ mod seed;
 mod state;
 #[cfg(feature = "server")]
 mod storage;
+#[cfg(feature = "server")]
+mod tts;
 
 mod api;
 pub use api::*;

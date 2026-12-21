@@ -205,3 +205,360 @@ pub struct BinariesDiagnostic {
     pub ready: bool,
     pub errors: Vec<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProviderModels {
+    pub text: Vec<String>,
+    pub image: Vec<String>,
+    pub tts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProviderCapabilities {
+    pub text: bool,
+    pub image: bool,
+    pub tts: bool,
+    pub vision: bool,
+}
+
+impl Default for ProviderCapabilities {
+    fn default() -> Self {
+        Self {
+            text: true,
+            image: true,
+            tts: true,
+            vision: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderConfig {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub kind: String,
+    pub models: ProviderModels,
+    pub capabilities: ProviderCapabilities,
+    pub priority: i64,
+    pub enabled: bool,
+    pub is_default: bool,
+    pub has_api_key: bool,
+    pub api_key_source: Option<String>,
+    pub api_key_error: Option<String>,
+    pub env_var: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateProviderInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub base_url: String,
+    pub kind: Option<String>,
+    pub models: Option<ProviderModels>,
+    pub capabilities: Option<ProviderCapabilities>,
+    pub priority: Option<i64>,
+    pub enabled: Option<bool>,
+    pub is_default: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateProviderInput {
+    pub name: Option<String>,
+    pub base_url: Option<String>,
+    pub kind: Option<String>,
+    pub models: Option<ProviderModels>,
+    pub capabilities: Option<ProviderCapabilities>,
+    pub priority: Option<i64>,
+    pub enabled: Option<bool>,
+    pub is_default: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelValidation {
+    pub model: String,
+    pub available: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderModelValidation {
+    pub text: Vec<ModelValidation>,
+    pub image: Vec<ModelValidation>,
+    pub tts: Vec<ModelValidation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderConnectionTest {
+    pub ok: bool,
+    pub provider_id: String,
+    pub status: Option<u16>,
+    pub latency_ms: u64,
+    pub message: String,
+    pub models_count: usize,
+    pub available_models: Vec<String>,
+    pub validation: ProviderModelValidation,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsonSchemaSpec {
+    pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    pub schema: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProviderTextRequest {
+    pub project_id: Option<String>,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub system: Option<String>,
+    pub prompt: String,
+    pub json_schema: Option<JsonSchemaSpec>,
+    pub temperature: Option<f32>,
+    pub max_tokens: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderAttempt {
+    pub provider_id: String,
+    pub model: String,
+    pub ok: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderTextResponse {
+    pub text: String,
+    pub json: Option<Value>,
+    pub provider_id: String,
+    pub model: String,
+    pub attempts: Vec<ProviderAttempt>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StylePreset {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub prompt_prefix: String,
+    pub prompt_suffix: String,
+    pub is_builtin: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateStylePresetInput {
+    pub name: String,
+    pub description: Option<String>,
+    pub prompt_prefix: String,
+    pub prompt_suffix: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateStylePresetInput {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub prompt_prefix: Option<String>,
+    pub prompt_suffix: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PromptBuildInput {
+    pub project_id: String,
+    pub style_preset_id: Option<String>,
+    pub description: String,
+    pub character_ids: Option<Vec<String>>,
+    pub location_id: Option<String>,
+    pub extra_instructions: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptReference {
+    pub id: String,
+    pub name: String,
+    pub fragment: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptBuildResult {
+    pub prompt: String,
+    pub style_preset_id: String,
+    pub style_name: String,
+    pub characters: Vec<PromptReference>,
+    pub location: Option<PromptReference>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceProfile {
+    pub id: String,
+    pub project_id: Option<String>,
+    pub name: String,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub voice: Option<String>,
+    pub language: String,
+    pub instructions: Option<String>,
+    pub params: Value,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateVoiceProfileInput {
+    pub project_id: Option<String>,
+    pub name: String,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub voice: Option<String>,
+    pub language: Option<String>,
+    pub instructions: Option<String>,
+    pub params: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateVoiceProfileInput {
+    pub name: Option<String>,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub voice: Option<String>,
+    pub language: Option<String>,
+    pub instructions: Option<String>,
+    pub params: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TtsVoiceOption {
+    pub id: String,
+    pub label: String,
+    pub language: String,
+    pub family: String,
+    pub model_hint: String,
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TtsSynthesizeInput {
+    pub project_id: Option<String>,
+    pub provider_id: Option<String>,
+    pub voice_profile_id: Option<String>,
+    pub model: Option<String>,
+    pub voice: Option<String>,
+    pub language: Option<String>,
+    pub instructions: Option<String>,
+    pub text: String,
+    pub response_format: Option<String>,
+    pub speed: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TtsSynthesizeResult {
+    pub provider_id: String,
+    pub model: String,
+    pub voice: String,
+    pub format: String,
+    pub path: String,
+    pub relative_path: Option<String>,
+    pub duration_ms: i64,
+    pub bytes: usize,
+    pub cached: bool,
+    pub cache_key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ImageBatchInput {
+    pub project_id: Option<String>,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub prompts: Vec<String>,
+    pub aspect_ratio: Option<String>,
+    pub resolution: Option<String>,
+    pub response_format: Option<String>,
+    pub input_references: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageGenerationResult {
+    pub prompt: String,
+    pub provider_id: String,
+    pub model: String,
+    pub path: String,
+    pub relative_path: Option<String>,
+    pub mime_type: String,
+    pub bytes: usize,
+    pub cached: bool,
+    pub cache_key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageBatchItem {
+    pub prompt: String,
+    pub ok: bool,
+    pub result: Option<ImageGenerationResult>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageBatchResult {
+    pub items: Vec<ImageBatchItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Location {
+    pub id: String,
+    pub project_id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub visual_markers: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateLocationInput {
+    pub project_id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub visual_markers: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateLocationInput {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub visual_markers: Option<String>,
+}

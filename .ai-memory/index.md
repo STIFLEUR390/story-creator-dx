@@ -24,7 +24,8 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 ## État
 
 - DX-1 backend porté dans `packages/api` : AppState, SQLite + migrations 0001→0007, stockage projets/manifeste/ZIP, JobManager, binaires ffmpeg/ffprobe/Piper, security, server functions projets/jobs/settings (31 tests).
-- UI et fonctionnalités métier restantes encore dans le dépôt Tauri de référence (DX-2+).
+- DX-2 porté dans `packages/api` : providers éditables + secrets keyring/env, texte genai, images/TTS cloud (cache, retries, fallback), presets styles/lieux/voix, prompts (52 tests backend, 6 smoke réseau ignorés).
+- UI et fonctionnalités métier restantes encore dans le dépôt Tauri de référence (DX-3+).
 - Documentation adaptée le 2026-12-21 ; filenames : `docs/API.md` remplace `docs/IPC.md`.
 
 ## Commandes utiles

@@ -4,6 +4,7 @@ use std::process::Command;
 
 use rusqlite::Connection;
 
+use crate::error::{ApiError, ApiResult};
 use crate::models::{BinariesDiagnostic, BinaryInfo, H264Encoders};
 use crate::storage::read_setting;
 
@@ -75,7 +76,6 @@ fn find_in_path(file_name: &str, path_env: Option<&OsStr>) -> Option<PathBuf> {
     None
 }
 
-#[cfg(test)]
 pub fn resolve_binary(
     connection: &Connection,
     kind: BinaryKind,
@@ -356,6 +356,105 @@ pub fn diagnose(connection: &Connection) -> BinariesDiagnostic {
         .and_then(|path| path.parent().map(Path::to_path_buf));
     let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
     diagnose_with(connection, exe_dir.as_deref(), Some(dev_dir.as_path()))
+}
+
+pub fn tool_path(connection: &Connection, kind: BinaryKind) -> ApiResult<PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(Path::to_path_buf));
+    let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
+    resolve_binary(
+        connection,
+        kind,
+        exe_dir.as_deref(),
+        Some(dev_dir.as_path()),
+    )
+    .map(|resolved| resolved.path)
+    .map_err(|error| ApiError::new("BINARY_UNAVAILABLE", format!("{}: {error}", kind.as_str())))
+}
+
+#[cfg(test)]
+pub fn ensure_png_file(
+    connection: &Connection,
+    source: &Path,
+    target: &Path,
+    source_is_png: bool,
+) -> ApiResult<()> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if source_is_png {
+        std::fs::copy(source, target)?;
+        return Ok(());
+    }
+    let ffmpeg = tool_path(connection, BinaryKind::Ffmpeg)?;
+    let output = Command::new(ffmpeg)
+        .args(["-y", "-loglevel", "error", "-i"])
+        .arg(source)
+        .args(["-frames:v", "1"])
+        .arg(target)
+        .output()
+        .map_err(|error| ApiError::new("FFMPEG_ERROR", format!("ffmpeg: {error}")))?;
+    if !output.status.success() {
+        return Err(ApiError::new(
+            "FFMPEG_ERROR",
+            format!(
+                "Conversion PNG échouée: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+        ));
+    }
+    Ok(())
+}
+
+pub fn probe_audio_duration_ms(
+    connection: &Connection,
+    path: &Path,
+    format: &str,
+) -> ApiResult<i64> {
+    let probe = tool_path(connection, BinaryKind::Ffprobe)
+        .map_err(|error| ApiError::new("FFPROBE_UNAVAILABLE", error.message))?;
+
+    let mut command = Command::new(probe);
+    command.arg("-v").arg("error");
+    if format.eq_ignore_ascii_case("pcm") {
+        command.args(["-f", "s16le", "-ar", "24000", "-ac", "1"]);
+    }
+    let output = command
+        .args([
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
+        .arg(path)
+        .output()
+        .map_err(|error| {
+            ApiError::new(
+                "FFPROBE_ERROR",
+                format!("Impossible d'exécuter ffprobe: {error}"),
+            )
+        })?;
+    if !output.status.success() {
+        return Err(ApiError::new(
+            "FFPROBE_ERROR",
+            format!(
+                "ffprobe a échoué: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+        ));
+    }
+    let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let seconds: f64 = raw
+        .parse()
+        .map_err(|_| ApiError::new("FFPROBE_ERROR", format!("Durée ffprobe illisible: '{raw}'")))?;
+    if !seconds.is_finite() || seconds < 0.0 {
+        return Err(ApiError::new(
+            "FFPROBE_ERROR",
+            format!("Durée ffprobe invalide: '{raw}'"),
+        ));
+    }
+    Ok((seconds * 1000.0).round() as i64)
 }
 
 #[cfg(test)]
