@@ -81,6 +81,7 @@ dependencies = [
  "genai",
  "keyring",
  "kokoro-micro",
+ "log",
  "ort",
  "rand_core 0.6.4",
  "reqwest 0.13.5",

@@ -24,6 +24,11 @@ impl AppState {
         let db = Arc::new(Mutex::new(connection));
         let emitter: EventEmitter = Arc::new(|_, _| {});
         let jobs = Arc::new(JobManager::new(Arc::clone(&db), emitter));
+        let render_paths = paths.clone();
+        jobs.register_handler("render", move |context| {
+            crate::render::run_render_job(&context, &render_paths)
+        })
+        .map_err(|error| ApiError::internal(format!("Handler render: {}", error.message)))?;
         let http = crate::ai_http::ai_http_client()
             .map_err(|error| ApiError::internal(format!("Client HTTP: {error}")))?;
         Ok(Self {

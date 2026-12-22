@@ -41,8 +41,8 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 | médias (images, TTS, voix) | `media_*`, `voice_profile_*`, `tts_list_voices` | porté |
 | bible / scénario / storyboard | `project_bible_*`, `character_*`, `script_*`, `episode_*`, `scene_*`, `line_*`, `storyboard_*` | porté |
 | production média | `voice_*`, `media_*`, `storyboard_generate_episode_images`, `soundtrack_*`, `review_*` | porté |
-| sous-titres / animations / plateformes | `subtitle_*`, `subtitles_generate`, `animation_presets_list`, `platform_*`, `project_animation_*` | à porter |
-| rendu & QA | `render_*` | à porter |
+| sous-titres / animations / plateformes | `subtitle_*`, `subtitles_generate`, `animation_presets_list`, `platform_*`, `project_animation_*` | porté |
+| rendu & QA | `render_*` | porté |
 | publication manuelle | `publication_metadata_*`, `publication_metadata_generate` | à porter |
 | publication automatique | `social_accounts_*`, `publication_publish`, `publications_*` | à porter |
 | TTS local Kokoro / lexique | synthèse via `local-kokoro` (`media_synthesize_speech`), `local_tts_*` / `pronunciation_*` | porté |
@@ -298,6 +298,7 @@ Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>
 | `pronunciation_rule_delete` | `projectId, id` | `Vec<PronunciationRule>` |
 | `pronunciation_rules_seed` | `projectId` | `Vec<PronunciationRule>` (noms du conte) |
 | `pronunciation_preview` | `projectId, text` | `PronunciationPreview` |
+| `pronunciation_rewrite_text` | `projectId, input: { text, providerId?, model?, instructions? }` | `PhoneticRewriteResult` | Réécriture LLM phonétique (`phonetic.rs`) : lexique d'abord, sortie JSON validée, repli lexique en cas d'échec ; utilisée par `voice_generate_episode` avec `usePhoneticLlm`. |
 | `pronunciation_synthesize_preview` | `projectId, input: TtsSynthesizeInput` | `PronunciationSynthesizePreview` |
 | `pronunciation_lexicon_export` / `pronunciation_lexicon_export_file` | `projectId` / `projectId, destination` | JSON / chemin écrit |
 | `pronunciation_lexicon_import` | `projectId, json` | `Vec<PronunciationRule>` |

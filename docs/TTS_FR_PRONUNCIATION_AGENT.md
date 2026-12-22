@@ -1,7 +1,7 @@
 # Knowledge Base: French Pronunciation & Text Normalization for TTS Agents
 
-> **Story Creator DX — document de référence pour l'agent LLM de prétraitement phonétique (à configurer en DX-4).**
-> État au 2026-12-22 : le TTS local Kokoro-82M est intégré (`packages/api/src/kokoro.rs`, voix `ff_siwis`), mais aucune couche LLM de réécriture phonétique n'est encore branchée sur la synthèse. Ce document est la base de connaissances à fournir à cet agent lors de sa configuration. Lire en priorité les sections 6.1 à 6.7 pour le contrat d'intégration, les garde-fous et les sources.
+> **Story Creator DX — base de connaissances de l'agent LLM de prétraitement phonétique.**
+> État au 2026-12-22 : le TTS local Kokoro-82M est intégré (`packages/api/src/kokoro.rs`, voix `ff_siwis`) et l'agent LLM de réécriture est implémenté dans `packages/api/src/phonetic.rs` (`pronunciation_rewrite_text` ; options `usePhoneticLlm`, `phoneticProviderId`, `phoneticModel`, `phoneticInstructions` dans `voice_generate_episode`). Le lexique déterministe reste prioritaire, les sorties sont validées et un repli lexique s'applique en cas d'échec LLM. Lire les sections 6.1 à 6.7 pour le contrat, les garde-fous et les sources.
 
 This document is designed for **AI pre-processing agents** (LLMs) tasked with rewriting or normalizing French text before sending it to a **Text-to-Speech (TTS)** engine. Because most TTS models do not natively read IPA (International Phonetic Alphabet) or fail on French prosody, liaisons, and silent letters, use these rules to adapt input text orthographically so the TTS produces natural, accurate French speech.
 
@@ -99,7 +99,7 @@ Ces règles s'ajoutent au contenu ci-dessus et priment en cas de conflit.
 
 ### 6.1 Rôle exact de l'agent LLM
 
-L'agent LLM n'est **pas** le moteur TTS et ne produit **pas** d'IPA à envoyer à Kokoro. Son rôle prévu (DX-4, non implémenté au 2026-12-22) est de transformer le **texte d'une ligne de narration** en une **orthographe française simplifiée pour la synthèse**, de façon déterministe et fidèle au sens :
+L'agent LLM n'est **pas** le moteur TTS et ne produit **pas** d'IPA à envoyer à Kokoro. Son rôle implémenté (`phonetic.rs`) est de transformer le **texte d'une ligne de narration** en une **orthographe française simplifiée pour la synthèse**, de façon fidèle au sens :
 
 ```
 texte original de la ligne (affiché dans les sous-titres, jamais modifié)
@@ -159,7 +159,7 @@ Le G2P de Kokoro-micro ne connaît pas le contexte sémantique ; l'agent doit r�
 
 Les réécritures « dernier recours » ne doivent jamais être appliquées systématiquement : elles dégradent l'écrit et peuvent créer des erreurs. Toujours vérifier à l'écoute et ne conserver dans le lexique projet que les corrections réellement utiles.
 
-### 6.5 Format d'échange demandé à l'agent (à implémenter en DX-4)
+### 6.5 Format d'échange de l'agent (implémenté dans `phonetic.rs`)
 
 L'appel LLM prévu doit être **structuré** (sortie JSON stricte, température basse) :
 
@@ -186,7 +186,7 @@ Sortie attendue :
 }
 ```
 
-Contraintes de validation côté backend (à écrire avec l'agent en DX-4) :
+Contraintes de validation appliquées côté backend (`phonetic.rs`) :
 
 - sortie **texte brut français uniquement**, sans markdown, emoji, SSML, IPA ni commentaire ;
 - pas de nouvelle information, pas de suppression de sens ; ratio de longueur borné (par exemple ≤ 1,8× la source après normalisation, hors chiffres développés) ;

@@ -130,6 +130,8 @@ pub async fn generate_episode_voice(
         lines,
         rules,
         allow_ipa,
+        use_phonetic_llm,
+        phonetic_options,
     ) = {
         let connection = db
             .lock()
@@ -224,6 +226,12 @@ pub async fn generate_episode_voice(
             .clone()
             .or_else(|| profile.provider_id.clone());
         let allow_ipa = pronunciation::allows_ipa(&connection, preferred_provider.as_deref());
+        let use_phonetic_llm = input.use_phonetic_llm.unwrap_or(false);
+        let phonetic_options = crate::phonetic::RewriteOptions {
+            provider_id: input.phonetic_provider_id.clone(),
+            model: input.phonetic_model.clone(),
+            instructions: input.phonetic_instructions.clone(),
+        };
         (
             project_id,
             number,
@@ -234,6 +242,8 @@ pub async fn generate_episode_voice(
             lines,
             rules,
             allow_ipa,
+            use_phonetic_llm,
+            phonetic_options,
         )
     };
 
@@ -243,8 +253,42 @@ pub async fn generate_episode_voice(
     let mut failed = 0usize;
 
     for (line_id, position, text, line_duration, audio_asset_id) in lines {
-        let (synthesized_text, applied_rules) =
-            pronunciation::apply_rules(&text, &rules, allow_ipa);
+        let (synthesized_text, applied_rules, phonetic_extra) = if use_phonetic_llm {
+            match crate::phonetic::rewrite_line(
+                Arc::clone(&db),
+                &project_id,
+                &text,
+                phonetic_options.clone(),
+            )
+            .await
+            {
+                Ok(result) => {
+                    let extra = json!({
+                        "usedLlm": result.used_llm,
+                        "providerId": result.provider_id,
+                        "model": result.model,
+                        "llmAppliedRules": result.llm_applied_rules,
+                        "warnings": result.warnings,
+                    });
+                    (result.transformed, result.applied_rules, Some(extra))
+                }
+                Err(error) => {
+                    let (transformed, applied) =
+                        pronunciation::apply_rules(&text, &rules, allow_ipa);
+                    (
+                        transformed,
+                        applied,
+                        Some(json!({
+                            "usedLlm": false,
+                            "warnings": [error.message],
+                        })),
+                    )
+                }
+            }
+        } else {
+            let (transformed, applied) = pronunciation::apply_rules(&text, &rules, allow_ipa);
+            (transformed, applied, None)
+        };
         let signature = line_signature(
             &text,
             &synthesized_text,
@@ -373,6 +417,7 @@ pub async fn generate_episode_voice(
             "sourceText": text,
             "synthesizedText": synthesized_text,
             "lexiconApplied": applied_rules,
+            "phonetic": phonetic_extra,
         })
         .to_string();
         {

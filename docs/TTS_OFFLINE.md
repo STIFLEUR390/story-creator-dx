@@ -31,3 +31,4 @@ Date : 2026-12-21. Décision mise à jour : le TTS local utilise **Kokoro-82M in
 - `kokoro::tests::french_g2p_produces_known_kokoro_phonemes` : phonémisation française et vocabulaire Kokoro.
 - `tts::tests::real_kokoro_synthesis_writes_wav_and_cache` (ignoré par défaut) : synthèse réelle avec les fichiers modèle/voix fournis par les variables `STORY_CREATOR_KOKORO_*`, vérifie WAV + cache.
 - `seed::tests::migrates_removed_piper_defaults_to_kokoro` : migration des anciens défauts.
+- `phonetic.rs` : réécriture LLM phonétique (`pronunciation_rewrite_text`) avec schéma JSON, garde-fous et repli lexique ; test réel FreeLLMAPI ignoré.

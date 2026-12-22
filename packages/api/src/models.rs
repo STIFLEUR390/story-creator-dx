@@ -820,6 +820,14 @@ pub struct VoiceGenerateInput {
     pub model: Option<String>,
     pub force: Option<bool>,
     pub line_ids: Option<Vec<String>>,
+    #[serde(default)]
+    pub use_phonetic_llm: Option<bool>,
+    #[serde(default)]
+    pub phonetic_provider_id: Option<String>,
+    #[serde(default)]
+    pub phonetic_model: Option<String>,
+    #[serde(default)]
+    pub phonetic_instructions: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1084,4 +1092,252 @@ pub struct LocalVoiceDownloadEvent {
     pub total_bytes: u64,
     pub status: String,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PhoneticRewriteInput {
+    pub text: String,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub instructions: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneticRewriteResult {
+    pub original: String,
+    pub transformed: String,
+    pub applied_rules: Vec<AppliedPronunciationRule>,
+    pub llm_applied_rules: Vec<String>,
+    pub warnings: Vec<String>,
+    pub used_llm: bool,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformPreset {
+    pub id: String,
+    pub slug: String,
+    pub name: String,
+    pub aspect_ratio: String,
+    pub width: i64,
+    pub height: i64,
+    pub fps: i64,
+    pub min_duration_s: i64,
+    pub max_duration_s: i64,
+    pub safe_zones: Value,
+    pub metadata: Value,
+    pub video_codec: String,
+    pub audio_codec: String,
+    pub audio_sample_rate: i64,
+    pub bitrate_kbps: i64,
+    pub faststart: bool,
+    pub is_builtin: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubtitleStyle {
+    pub project_id: String,
+    pub font_name: String,
+    pub font_size: i64,
+    pub outline: i64,
+    pub margin_v: i64,
+    pub bold: bool,
+    pub primary_color: String,
+    pub outline_color: String,
+    pub alignment: i64,
+    pub max_chars: i64,
+    pub max_lines: i64,
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateSubtitleStyleInput {
+    pub font_name: Option<String>,
+    pub font_size: Option<i64>,
+    pub outline: Option<i64>,
+    pub margin_v: Option<i64>,
+    pub bold: Option<bool>,
+    pub primary_color: Option<String>,
+    pub outline_color: Option<String>,
+    pub alignment: Option<i64>,
+    pub max_chars: Option<i64>,
+    pub max_lines: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubtitleEvent {
+    pub index: usize,
+    pub line_id: String,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+    pub ass_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubtitleResult {
+    pub episode_id: String,
+    pub platform_id: String,
+    pub platform_slug: String,
+    pub title: String,
+    pub path: String,
+    pub relative_path: String,
+    pub width: i64,
+    pub height: i64,
+    pub style: SubtitleStyle,
+    pub subtitle_template: String,
+    pub events: Vec<SubtitleEvent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AnimationPreset {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub motion_style: String,
+    pub transition_style: String,
+    pub subtitle_template: String,
+    pub overlay_template: String,
+    pub is_builtin: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneAnimation {
+    pub scene_id: String,
+    pub scene_title: String,
+    pub motion_style: String,
+    pub transition_style: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAnimation {
+    pub project_id: String,
+    pub animation_preset_id: Option<String>,
+    pub preset: Option<AnimationPreset>,
+    pub scenes: Vec<SceneAnimation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateSceneAnimationInput {
+    pub scene_id: String,
+    pub motion_style: Option<String>,
+    pub transition_style: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateProjectAnimationInput {
+    pub animation_preset_id: Option<String>,
+    pub scenes: Option<Vec<UpdateSceneAnimationInput>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct QaCheck {
+    pub name: String,
+    pub ok: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct QaFrame {
+    pub time_ms: i64,
+    pub path: String,
+    pub relative_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderProbe {
+    pub duration_ms: i64,
+    pub width: i64,
+    pub height: i64,
+    pub fps: f64,
+    pub video_codec: Option<String>,
+    pub audio_codec: Option<String>,
+    pub bitrate_kbps: i64,
+    pub faststart: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderQaReport {
+    pub ok: bool,
+    pub probe: RenderProbe,
+    pub frames: Vec<QaFrame>,
+    pub checks: Vec<QaCheck>,
+    pub errors: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderOutput {
+    pub episode_id: String,
+    pub platform_id: String,
+    pub platform_slug: String,
+    pub platform_name: String,
+    pub path: String,
+    pub relative_path: String,
+    pub metadata_path: String,
+    pub width: i64,
+    pub height: i64,
+    pub fps: i64,
+    pub duration_ms: i64,
+    pub bitrate_kbps: i64,
+    pub video_codec: String,
+    pub audio_codec: String,
+    pub faststart: bool,
+    pub qa: RenderQaReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderError {
+    pub platform_id: Option<String>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderBatchResult {
+    pub episode_id: String,
+    pub outputs: Vec<RenderOutput>,
+    pub errors: Vec<RenderError>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RenderInput {
+    pub episode_id: String,
+    pub platform_preset_ids: Option<Vec<String>>,
+    pub include_subtitles: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderPreview {
+    pub episode_id: String,
+    pub platform_id: String,
+    pub mime_type: String,
+    pub data_url: String,
+    pub bytes: usize,
+    pub duration_ms: i64,
 }

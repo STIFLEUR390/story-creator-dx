@@ -17,6 +17,7 @@ url = { version = "2", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"], optional = true }
 directories = { version = "6", optional = true }
 fs2 = { version = "0.4", optional = true }
+log = { version = "0.4", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"], optional = true }
 genai = { version = "=0.8.0-alpha.2", optional = true }
 keyring = { version = "4", optional = true }
@@ -43,6 +44,7 @@ server = [
     "dep:tokio",
     "dep:directories",
     "dep:fs2",
+    "dep:log",
     "dep:reqwest",
     "dep:genai",
     "dep:keyring",

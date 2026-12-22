@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 
 use crate::error::ApiResult;
 use crate::models::{
-    PronunciationPreview, PronunciationRule, PronunciationRuleInput,
-    PronunciationSynthesizePreview, TtsSynthesizeInput,
+    PhoneticRewriteInput, PhoneticRewriteResult, PronunciationPreview, PronunciationRule,
+    PronunciationRuleInput, PronunciationSynthesizePreview, TtsSynthesizeInput,
 };
 
 #[post("/api/pronunciation_rules_list")]
@@ -235,6 +235,37 @@ pub async fn pronunciation_lexicon_import(
     #[cfg(not(feature = "server"))]
     {
         let _ = (project_id, json);
+        Err(crate::error::ApiError::internal(
+            "Server function called without the server feature",
+        ))
+    }
+}
+
+#[post("/api/pronunciation_rewrite_text")]
+pub async fn pronunciation_rewrite_text(
+    project_id: String,
+    input: PhoneticRewriteInput,
+) -> ApiResult<PhoneticRewriteResult> {
+    #[cfg(feature = "server")]
+    {
+        crate::security::validate_id_component(&project_id)?;
+        let state = crate::state::state()?;
+        let db = std::sync::Arc::clone(&state.db);
+        crate::phonetic::rewrite_line(
+            db,
+            &project_id,
+            &input.text,
+            crate::phonetic::RewriteOptions {
+                provider_id: input.provider_id,
+                model: input.model,
+                instructions: input.instructions,
+            },
+        )
+        .await
+    }
+    #[cfg(not(feature = "server"))]
+    {
+        let _ = (project_id, input);
         Err(crate::error::ApiError::internal(
             "Server function called without the server feature",
         ))

@@ -22,6 +22,10 @@ mod library;
 #[cfg(feature = "server")]
 mod local_tts;
 #[cfg(feature = "server")]
+mod phonetic;
+#[cfg(feature = "server")]
+mod platform;
+#[cfg(feature = "server")]
 mod presets;
 #[cfg(feature = "server")]
 mod production;
@@ -31,6 +35,10 @@ mod prompts;
 mod pronunciation;
 #[cfg(feature = "server")]
 mod providers;
+#[cfg(feature = "server")]
+mod qa;
+#[cfg(feature = "server")]
+mod render;
 #[cfg(feature = "server")]
 mod review;
 #[cfg(feature = "server")]
@@ -49,6 +57,8 @@ mod state;
 mod storage;
 #[cfg(feature = "server")]
 mod storyboard;
+#[cfg(feature = "server")]
+mod subtitles;
 #[cfg(feature = "server")]
 mod tts;
 #[cfg(feature = "server")]
