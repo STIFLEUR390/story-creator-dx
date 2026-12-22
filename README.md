@@ -89,7 +89,8 @@ docker run -p 8080:8080 -v story-creator-data:/data story-creator-web
 - Volume persistant `/data` : SQLite, projets, médias, modèles Kokoro et cache. Sauvegardez-le.
 - `ffmpeg`/`ffprobe` sont installés dans l'image ; Kokoro est embarqué dans le binaire.
 - Sécurité : CSP stricte, en-têtes `nosniff`/`DENY`/`Referrer-Policy`/HSTS/Permissions-Policy, rejet des POST d'origine croisée et plafond de corps de requête. L'authentification web et les sessions arrivent avec DX-11 : n'exposez pas l'instance publiquement sans protection supplémentaire (basic auth du reverse proxy, réseau privé).
-- Dokploy : créer une application (Dockerfile à la racine, contexte `.`), un domaine HTTPS, monter un volume sur `/data`, puis déployer.
+- Dokploy : créer une application (Dockerfile à la racine, contexte `.`), un domaine HTTPS, monter un volume sur `/data`, puis déployer. Instance de référence : **https://story-creator.applix.fr** (application `story-creator-dx`, volume `story-creator-data`).
+- ⚠️ L'authentification web n'est pas encore en place (DX-11) : ne pas exposer publiquement sans protection au niveau du reverse proxy.
 
 ## Découpage en parties multiples
 
