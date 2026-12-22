@@ -4,7 +4,7 @@ Application **local-first** pour transformer un conte ou un récit en épisodes 
 
 **Stack cible** : Dioxus 0.7.1 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Kokoro-82M (TTS local hors ligne intégré).
 
-> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le backend (`packages/api`, DX-1→DX-5) et l'UI Dioxus partagée (`packages/ui`, DX-6 : `/`, `/wizard`, `/studio`, `/settings`, composants, `api_client`, DebugPanel dev) sont portés. Restent à porter : le desktop natif (DX-7), le durcissement web/Dokploy (DX-8), la CI/release (DX-9), la validation E2E (DX-10), l'authentification par défaut (DX-11), les défauts éditables (DX-12), le découpage multi-parties fiable (DX-13), les métadonnées de publication manuelle (DX-14) et la publication automatique (DX-15).
+> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le backend (`packages/api`, DX-1→DX-5), l'UI Dioxus partagée (`packages/ui`, DX-6 : `/`, `/wizard`, `/studio`, `/settings`, composants, `api_client`, DebugPanel dev) et le desktop natif (`packages/desktop`, DX-7 : fenêtre, dialogues `rfd`, instance unique, notifications, mises à jour signées, sidecars ffmpeg/ffprobe) sont portés. Restent à porter : le durcissement web/Dokploy (DX-8), la CI/release (DX-9), la validation E2E (DX-10), l'authentification par défaut (DX-11), les défauts éditables (DX-12), le découpage multi-parties fiable (DX-13), les métadonnées de publication manuelle (DX-14) et la publication automatique (DX-15).
 
 Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans le dossier de données applicatif). Aucune installation système de ffmpeg n’est nécessaire pour produire une vidéo dès que les sidecars sont embarqués.
 
@@ -19,7 +19,7 @@ Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans
 - **Exports plateformes** : TikTok, YouTube Shorts, Instagram Reels et Facebook Reels en 1080×1920, 30 fps, H.264/AAC 48 kHz, ~8 Mb/s, `faststart`, 30–90 s ; variantes multiples par épisode et par partie.
 - **Métadonnées & publication** : titre, description/caption, tags/hashtags et mention IA proposés par épisode/plateforme, éditables et copiables pour publication manuelle (export JSON), et **publication automatique en un clic** via des APIs sociales configurables dans Réglages (treg MCP, Postiz ou APIs TikTok/YouTube/Instagram/Facebook directes ; URL, comptes et clés/OAuth modifiables, secrets dans le keyring).
 - **QA automatique** : ffprobe (dimensions, fps, codecs, bitrate, faststart, durée), 3 frames clés, détection de plans noirs, images figées et silences, safe zones, durées de plans, marqueurs de revue ; erreurs bloquantes et avertissements dans l’UI.
-- **Réglages complets** (`/settings`) : fournisseurs IA et clés masquées, styles, voix locale Kokoro (`ff_siwis`) et profils cloud, plateformes/animations, langue et thème, diagnostics ffmpeg/ffprobe + espace disque/permissions, échantillons chat/image/TTS avec aperçu, notifications système, mises à jour manuelles, page À propos/Licences.
+- **Réglages complets** (`/settings`) : fournisseurs IA et clés masquées, styles, voix locale Kokoro (`ff_siwis`, téléchargement avec progression réelle en octets/annulation/statut) et profils cloud, plateformes/animations, langue et thème, diagnostics ffmpeg/ffprobe + espace disque/permissions, échantillons chat/image/TTS avec aperçu, notifications système (test), mises à jour manuelles, page À propos/Licences.
 - **Multi-plateformes** : le même code UI Rust (`packages/ui`) et la même API de server functions (`packages/api`) alimentent le desktop (`packages/desktop`) et le web (`packages/web`, Axum côté serveur) ; `packages/mobile` est réservé pour plus tard.
 - **Desktop** : instance unique, dialogues natifs (texte, média, musique, ZIP, binaires), notifications système, mises à jour signées **manuelles uniquement**, encodage H.264 matériel sondé avec repli logiciel.
 
@@ -38,9 +38,9 @@ story-creator-dx/
 ```
 
 - Les appels front → backend passent par des **server functions Dioxus** (`#[post("/api/...")]` / `#[get]`, `#[server]`), pas par des commandes Tauri ni `invoke`.
-- Le backend (`packages/api`, feature `server`) tourne côté serveur/desktop et accède à SQLite, aux fichiers, aux processus ffmpeg/ffprobe et au moteur Kokoro embarqué (ONNX Runtime).
+- Le backend (`packages/api`, feature `server`) tourne côté serveur web et est compilé dans le client desktop (`api/server`) pour s'exécuter en processus ; il accède à SQLite, aux fichiers, aux processus ffmpeg/ffprobe et au moteur Kokoro embarqué (ONNX Runtime).
 - Le desktop embarque la même UI que le web ; le web permet un futur déploiement serveur (auto-hébergé) sans réécrire le métier.
-- Les API propres au desktop (dialogues, notifications, single-instance, mises à jour) vivent dans `packages/desktop`, jamais dans `ui` ni `api` partagés.
+- Les implémentations natives desktop (dialogues `rfd`, notifications, single-instance, mises à jour) vivent dans `packages/desktop` ; les server functions correspondantes (`packages/api/src/api/desktop.rs`) valident les entrées et délèguent au bridge `DesktopOps`, sans dépendance native dans `ui`.
 
 ## Prérequis
 
@@ -54,7 +54,7 @@ story-creator-dx/
     libayatana-appindicator3-dev librsvg2-dev patchelf
   ```
 
-- `ffmpeg`/`ffprobe` : sidecars attendus à côté de l'exécutable ou configurés dans Réglages → Diagnostic / `PATH` (le script de téléchargement `scripts/fetch-ffmpeg` du projet Tauri sera porté dans le workspace). Kokoro n'a pas de binaire externe : le modèle et les voix sont téléchargés à la demande dans `models/kokoro/`.
+- `ffmpeg`/`ffprobe` : sidecars attendus à côté de l'exécutable ou configurés dans Réglages → Diagnostic / `PATH` ; `node scripts/fetch-ffmpeg.mjs` les télécharge dans `packages/desktop/binaries/` (déclaré en `external_bin` dans `Dioxus.toml`). Kokoro n'a pas de binaire externe : le modèle et les voix sont téléchargés à la demande dans `models/kokoro/` avec progression réelle/annulation dans Réglages → Voix.
 
 ## Installation et lancement
 

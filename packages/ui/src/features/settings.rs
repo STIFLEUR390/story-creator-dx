@@ -3,8 +3,9 @@ use std::collections::HashMap;
 use dioxus::prelude::*;
 
 use api::models::{
-    BinariesDiagnostic, CreateProviderInput, CreateStylePresetInput, ProviderConfig,
-    ProviderModels, SystemDiagnostic, UpdateProviderInput, UpdateStylePresetInput,
+    BinariesDiagnostic, CreateProviderInput, CreateStylePresetInput, LocalVoiceDownloadEvent,
+    ProviderConfig, ProviderModels, SystemDiagnostic, UpdateCheckResult, UpdateProviderInput,
+    UpdateStylePresetInput,
 };
 
 use crate::api_client;
@@ -12,10 +13,13 @@ use crate::components::{Button, Chip, ConfirmDialog, Field, Icon, Modal, Progres
 use crate::state::{
     notify, set_animations_enabled, set_notifications_enabled, set_theme, AppUi, ToastKind,
 };
-use crate::utils::{apply_motion, apply_theme, format_bytes, truncate};
+use crate::utils::{
+    apply_motion, apply_theme, format_bytes, open_external_url, send_notification, truncate,
+};
 
 #[component]
 pub fn SettingsPage() -> Element {
+    let ui = use_context::<AppUi>();
     let mut tab = use_signal(|| "providers".to_string());
     let refresh = use_signal(|| 0u32);
     let mut about_open = use_signal(|| false);
@@ -27,6 +31,7 @@ pub fn SettingsPage() -> Element {
         ("platforms", "Plateformes", "monitor"),
         ("preferences", "Préférences", "sliders"),
         ("diagnostics", "Diagnostics", "shield"),
+        ("updates", "Mises à jour", "refresh"),
     ];
 
     rsx! {
@@ -56,7 +61,8 @@ pub fn SettingsPage() -> Element {
                         "voices" => rsx! { VoicesTab { refresh: refresh } },
                         "platforms" => rsx! { PlatformsTab { refresh: refresh } },
                         "preferences" => rsx! { PreferencesTab {} },
-                        _ => rsx! { DiagnosticsTab {} },
+                        "diagnostics" => rsx! { DiagnosticsTab {} },
+                        _ => rsx! { UpdatesTab {} },
                     }
                 }
             }
@@ -78,6 +84,24 @@ pub fn SettingsPage() -> Element {
             }
             p { class: "muted text-xs mt-3",
                 "Aucune donnée n’est envoyée sans action explicite. Les clés API sont stockées dans le keyring du système et exclues des exports, des manifests et des logs. Licences tierces : voir docs/LICENSES.md."
+            }
+            div { class: "mt-4",
+                Button {
+                    small: true,
+                    icon: Some("download".to_string()),
+                    onclick: move |_| {
+                        spawn(async move {
+                            if let Err(message) = open_external_url(
+                                "https://github.com/STIFLEUR390/story-creator-dx/releases",
+                            )
+                            .await
+                            {
+                                notify(ui, ToastKind::Error, message);
+                            }
+                        });
+                    },
+                    "Ouvrir les releases GitHub"
+                }
             }
         }
     }
@@ -691,6 +715,7 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
     let ui = use_context::<AppUi>();
     let refresh = refresh;
     let downloading = use_signal(|| None::<String>);
+    let download_event = use_signal(|| None::<LocalVoiceDownloadEvent>);
     let voices = use_resource(move || {
         let _ = refresh();
         async move { api_client::local_tts_list_voices().await }
@@ -699,8 +724,43 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
         let _ = refresh();
         async move { api_client::voice_profiles_list(None).await }
     });
+
+    // Poll the real backend download progress while this tab is mounted.
+    use_future(move || async move {
+        #[cfg(not(feature = "server"))]
+        {
+            let mut event_signal = download_event;
+            loop {
+                let active = downloading().is_some()
+                    || event_signal
+                        .peek()
+                        .as_ref()
+                        .is_some_and(|event| event.status == "downloading");
+                crate::utils::sleep_ms(if active { 250 } else { 1000 }).await;
+                let id = downloading()
+                    .or_else(|| {
+                        event_signal
+                            .peek()
+                            .as_ref()
+                            .map(|event| event.voice_id.clone())
+                    })
+                    .unwrap_or_else(|| "kokoro-ff-siwis".to_string());
+                if let Ok(Some(event)) = api_client::local_tts_download_status(id).await {
+                    if event_signal.peek().as_ref() != Some(&event) {
+                        event_signal.set(Some(event));
+                    }
+                }
+            }
+        }
+        #[cfg(feature = "server")]
+        {
+            let _ = (downloading, download_event);
+        }
+    });
+
     let snapshot = voices.read().clone();
     let profiles_snapshot = profiles.read().clone();
+    let current_event = download_event();
     let content = match snapshot {
         None => rsx! { div { class: "loading-box", "Chargement du catalogue Kokoro…" } },
         Some(Err(error)) => {
@@ -716,8 +776,53 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
                             let id_download = voice.id.clone();
                             let id_cancel = voice.id.clone();
                             let id_delete = voice.id.clone();
-                            let percent = if voice.downloaded { 100.0 } else { 0.0 };
-                            let is_downloading = downloading() == Some(voice.id.clone());
+                            let voice_event = current_event
+                                .as_ref()
+                                .filter(|event| event.voice_id == voice.id)
+                                .cloned();
+                            let event_downloading = voice_event
+                                .as_ref()
+                                .is_some_and(|event| event.status == "downloading");
+                            let is_downloading = downloading() == Some(voice.id.clone()) || event_downloading;
+                            let (percent, detail) = if voice.downloaded {
+                                (100.0, "Modèle téléchargé (SHA-256 vérifié)".to_string())
+                            } else if let Some(event) = &voice_event {
+                                match event.status.as_str() {
+                                    "downloading" => {
+                                        let percent = (event.downloaded_bytes as f64
+                                            / event.total_bytes.max(1) as f64
+                                            * 100.0)
+                                            .clamp(0.0, 100.0);
+                                        let detail = if event.file_name.is_empty() {
+                                            "Préparation du téléchargement…".to_string()
+                                        } else {
+                                            format!(
+                                                "{} / {} — {}",
+                                                format_bytes(event.downloaded_bytes),
+                                                format_bytes(event.total_bytes),
+                                                event.file_name
+                                            )
+                                        };
+                                        (percent, detail)
+                                    }
+                                    "done" => (100.0, "Modèle téléchargé (SHA-256 vérifié)".to_string()),
+                                    "cancelled" => (0.0, "Téléchargement annulé".to_string()),
+                                    _ => (
+                                        0.0,
+                                        event
+                                            .error
+                                            .clone()
+                                            .unwrap_or_else(|| "Téléchargement en erreur".to_string()),
+                                    ),
+                                }
+                            } else {
+                                (0.0, "Non téléchargé".to_string())
+                            };
+                            let detail_class = if voice_event.as_ref().is_some_and(|e| e.status == "error") {
+                                "error-text"
+                            } else {
+                                "hint"
+                            };
                             rsx! {
                                 div { key: "{voice.id}", class: "voice-card",
                                     div { class: "flex flex-wrap items-center gap-2",
@@ -734,7 +839,17 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
                                     }
                                     p { class: "muted text-xs mono break-anywhere mt-1", "sha256:{truncate(&voice.sha256, 24)}…" }
                                     div { class: "mt-2",
-                                        ProgressBar { value: percent, label: format!("Téléchargement {}", voice.label) }
+                                        ProgressBar {
+                                            value: percent,
+                                            label: format!("Téléchargement {}", voice.label),
+                                        }
+                                    }
+                                    p { class: "{detail_class} break-anywhere",
+                                        if is_downloading {
+                                            "{detail} · {percent:.0} %"
+                                        } else {
+                                            "{detail}"
+                                        }
                                     }
                                     div { class: "mt-2 flex flex-wrap items-center gap-2",
                                         Button {
@@ -745,9 +860,11 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
                                             onclick: move |_| {
                                                 let id = id_download.clone();
                                                 let mut downloading = downloading;
+                                                let mut download_event = download_event;
                                                 let mut refresh = refresh;
                                                 spawn(async move {
                                                     downloading.set(Some(id.clone()));
+                                                    download_event.set(None);
                                                     match api_client::local_tts_download_voice(id).await {
                                                         Ok(voice) => {
                                                             notify(ui, ToastKind::Success, format!("Modèle prêt : {}", voice.label));
@@ -755,8 +872,13 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
                                                             refresh.set(refresh() + 1);
                                                         }
                                                         Err(error) => {
-                                                            notify(ui, ToastKind::Error, error.message);
+                                                            if error.code == "DOWNLOAD_CANCELLED" {
+                                                                notify(ui, ToastKind::Info, "Téléchargement annulé");
+                                                            } else {
+                                                                notify(ui, ToastKind::Error, error.message);
+                                                            }
                                                             downloading.set(None);
+                                                            refresh.set(refresh() + 1);
                                                         }
                                                     }
                                                 });
@@ -784,7 +906,7 @@ fn VoicesTab(refresh: Signal<u32>) -> Element {
                                             small: true,
                                             variant: "ghost".to_string(),
                                             icon: Some("trash".to_string()),
-                                            disabled: !voice.downloaded,
+                                            disabled: !voice.downloaded || is_downloading,
                                             onclick: move |_| {
                                                 let id = id_delete.clone();
                                                 let mut refresh = refresh;
@@ -967,8 +1089,187 @@ fn PreferencesTab() -> Element {
                         checked: notifications_enabled,
                         onchange: move |event| set_notifications_enabled(ui, event.checked()),
                     }
-                    "Notifications système (préférence enregistrée ; envoi natif en DX-7)"
+                    "Notifications système (desktop natif, navigateur sur le web)"
                 }
+                Button {
+                    small: true,
+                    icon: Some("info".to_string()),
+                    onclick: move |_| {
+                        spawn(async move {
+                            match send_notification(
+                                "Story Creator",
+                                "Notification de test : tout fonctionne.",
+                            )
+                            .await
+                            {
+                                Ok(()) => notify(ui, ToastKind::Success, "Notification de test envoyée"),
+                                Err(message) => notify(ui, ToastKind::Error, message),
+                            }
+                        });
+                    },
+                    "Envoyer une notification de test"
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn UpdatesTab() -> Element {
+    let ui = use_context::<AppUi>();
+    let checking = use_signal(|| false);
+    let installing = use_signal(|| false);
+    let result = use_signal(|| None::<UpdateCheckResult>);
+    let error = use_signal(|| None::<String>);
+    let message = use_signal(|| None::<String>);
+    let check_value = result();
+    let current_version = check_value
+        .as_ref()
+        .map(|value| value.current_version.clone())
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
+
+    rsx! {
+        div { class: "animate-in",
+            h2 { "Mises à jour" }
+            p { class: "subtitle mb-5",
+                "Vérification manuelle uniquement : l’application n’interroge jamais le serveur de mises à jour au démarrage. Le téléchargement pointe vers GitHub Releases et la signature minisign est vérifiée avant toute installation."
+            }
+            div { class: "panel-flat",
+                span { class: "section-title", "Version actuelle" }
+                p { class: "text-sm", "Story Creator DX v{current_version} · cible {std::env::consts::OS} / {std::env::consts::ARCH}" }
+            }
+            div { class: "mt-4 flex flex-wrap gap-2",
+                Button {
+                    variant: "primary".to_string(),
+                    icon: Some("refresh".to_string()),
+                    loading: checking(),
+                    onclick: move |_| {
+                        if checking() {
+                            return;
+                        }
+                        let mut checking = checking;
+                        let mut result = result;
+                        let mut error = error;
+                        let mut message = message;
+                        checking.set(true);
+                        error.set(None);
+                        message.set(None);
+                        spawn(async move {
+                            match api_client::update_check().await {
+                                Ok(value) => {
+                                    if value.available {
+                                        message.set(Some(format!(
+                                            "Mise à jour disponible : v{}",
+                                            value.version.clone().unwrap_or_default()
+                                        )));
+                                    } else {
+                                        message.set(Some(format!(
+                                            "Vous êtes à jour (v{}).",
+                                            value.current_version
+                                        )));
+                                    }
+                                    result.set(Some(value));
+                                }
+                                Err(err) => {
+                                    let message = if err.code == "DESKTOP_ONLY" {
+                                        "Les mises à jour intégrées sont disponibles uniquement dans l'application desktop.".to_string()
+                                    } else {
+                                        err.message
+                                    };
+                                    error.set(Some(message.clone()));
+                                    notify(ui, ToastKind::Error, message);
+                                }
+                            }
+                            checking.set(false);
+                        });
+                    },
+                    "Vérifier les mises à jour"
+                }
+                Button {
+                    icon: Some("download".to_string()),
+                    onclick: move |_| {
+                        spawn(async move {
+                            if let Err(message) = open_external_url(
+                                "https://github.com/STIFLEUR390/story-creator-dx/releases",
+                            )
+                            .await
+                            {
+                                notify(ui, ToastKind::Error, message);
+                            }
+                        });
+                    },
+                    "Voir les releases"
+                }
+            }
+            if let Some(text) = error() {
+                div { class: "error-banner mt-4", role: "alert", "{text}" }
+            }
+            if let Some(text) = message() {
+                div { class: "panel-flat mt-4", role: "status", aria_live: "polite",
+                    p { class: "text-sm", "{text}" }
+                }
+            }
+            if let Some(check) = check_value {
+                div { class: "panel-flat mt-4",
+                    div { class: "flex flex-wrap items-center gap-2",
+                        Chip { tone: if check.available { "warn".to_string() } else { "ok".to_string() },
+                            if check.available { "Mise à jour disponible" } else { "À jour" }
+                        }
+                        span { class: "text-sm", "Actuelle : v{check.current_version}" }
+                        if let Some(version) = check.version.clone() {
+                            span { class: "text-sm font-semibold", "Disponible : v{version}" }
+                        }
+                    }
+                    if let Some(date) = check.date.clone() {
+                        p { class: "muted text-xs mt-2", "Publiée le {date}" }
+                    }
+                    if let Some(body) = check.body.clone() {
+                        p { class: "text-sm mt-2 break-anywhere", "{body}" }
+                    }
+                    if check.available {
+                        div { class: "mt-3",
+                            Button {
+                                variant: "primary".to_string(),
+                                icon: Some("download".to_string()),
+                                loading: installing(),
+                                onclick: move |_| {
+                                    if installing() {
+                                        return;
+                                    }
+                                    let mut installing = installing;
+                                    let mut error = error;
+                                    let mut message = message;
+                                    installing.set(true);
+                                    error.set(None);
+                                    message.set(None);
+                                    spawn(async move {
+                                        match api_client::update_install().await {
+                                            Ok(()) => {
+                                                message.set(Some(
+                                                    "Mise à jour vérifiée et installée, redémarrage de l’application…".to_string(),
+                                                ));
+                                            }
+                                            Err(err) => {
+                                                let message = if err.code == "DESKTOP_ONLY" {
+                                                    "L'installation automatique est disponible uniquement dans l'application desktop.".to_string()
+                                                } else {
+                                                    err.message
+                                                };
+                                                error.set(Some(message.clone()));
+                                                notify(ui, ToastKind::Error, message);
+                                            }
+                                        }
+                                        installing.set(false);
+                                    });
+                                },
+                                "Installer la mise à jour"
+                            }
+                        }
+                    }
+                }
+            }
+            p { class: "hint mt-4",
+                "Variables desktop : STORY_CREATOR_UPDATE_ENDPOINT (URL latest.json) et STORY_CREATOR_UPDATE_PUBLIC_KEY (clé publique minisign)."
             }
         }
     }
@@ -1014,12 +1315,60 @@ fn DiagnosticsTab() -> Element {
         div { class: "animate-in",
             h2 { "Diagnostics" }
             p { class: "subtitle mb-5", "État réel des binaires ffmpeg/ffprobe et de l’espace disque du serveur local." }
-            Button {
-                variant: "primary".to_string(),
-                icon: Some("shield".to_string()),
-                loading: loading_value,
-                onclick: move |_| run(),
-                "Lancer le diagnostic"
+            div { class: "flex flex-wrap gap-2",
+                Button {
+                    variant: "primary".to_string(),
+                    icon: Some("shield".to_string()),
+                    loading: loading_value,
+                    onclick: move |_| run(),
+                    "Lancer le diagnostic"
+                }
+                Button {
+                    variant: "ghost".to_string(),
+                    icon: Some("folder".to_string()),
+                    onclick: move |_| {
+                        let mut binaries = binaries;
+                        spawn(async move {
+                            match api_client::dialog_pick_file("executable".to_string()).await {
+                                Ok(Some(path)) => {
+                                    match api_client::settings_set_binary_path("ffmpeg".to_string(), Some(path)).await {
+                                        Ok(diag) => {
+                                            binaries.set(Some(diag));
+                                            notify(ui, ToastKind::Success, "Chemin ffmpeg enregistré");
+                                        }
+                                        Err(error) => notify(ui, ToastKind::Error, error.message),
+                                    }
+                                }
+                                Ok(None) => {}
+                                Err(error) => notify(ui, ToastKind::Error, error.message),
+                            }
+                        });
+                    },
+                    "Choisir ffmpeg…"
+                }
+                Button {
+                    variant: "ghost".to_string(),
+                    icon: Some("folder".to_string()),
+                    onclick: move |_| {
+                        let mut binaries = binaries;
+                        spawn(async move {
+                            match api_client::dialog_pick_file("executable".to_string()).await {
+                                Ok(Some(path)) => {
+                                    match api_client::settings_set_binary_path("ffprobe".to_string(), Some(path)).await {
+                                        Ok(diag) => {
+                                            binaries.set(Some(diag));
+                                            notify(ui, ToastKind::Success, "Chemin ffprobe enregistré");
+                                        }
+                                        Err(error) => notify(ui, ToastKind::Error, error.message),
+                                    }
+                                }
+                                Ok(None) => {}
+                                Err(error) => notify(ui, ToastKind::Error, error.message),
+                            }
+                        });
+                    },
+                    "Choisir ffprobe…"
+                }
             }
             if let Some(message) = error_value {
                 div { class: "error-banner mt-4", role: "alert", "{message}" }

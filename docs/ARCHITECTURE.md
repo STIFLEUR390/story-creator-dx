@@ -2,7 +2,7 @@
 
 Portage Dioxus 0.7.1 du projet Tauri `story-creator` : application **local-first** multi-plateformes (desktop + web, mobile en réserve), UI et backend en Rust. Base SQLite locale, médias en fichiers, aucune dépendance cloud pour fonctionner (hors appels explicites aux fournisseurs IA configurés par l'utilisateur).
 
-> **État du portage** : le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `web`, `desktop`, `mobile`, `api`). Le backend (`packages/api`, DX-1→DX-5) et l'UI Dioxus (`packages/ui`, DX-6 : routes, composants, `api_client`, DebugPanel) sont portés ; les intégrations natives desktop et le durcissement web restent à porter. Voir [ROADMAP.md](ROADMAP.md).
+> **État du portage** : le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `web`, `desktop`, `mobile`, `api`). Le backend (`packages/api`, DX-1→DX-5), l'UI Dioxus (`packages/ui`, DX-6 : routes, composants, `api_client`, DebugPanel) et le desktop natif (`packages/desktop`, DX-7 : backend embarqué, dialogues, notifications, instance unique, mises à jour signées, sidecars) sont portés ; le durcissement web reste à porter. Voir [ROADMAP.md](ROADMAP.md).
 
 ## 1. Découpage en crates
 
@@ -78,7 +78,7 @@ Les server functions sont le seul point d'entrée du backend : elles valident le
 
 | Crate | Rôle |
 | --- | --- |
-| `desktop` | Entrée `dioxus::launch`, configuration de fenêtre, serveur fullstack embarqué, dialogues natifs (`rfd`), notifications système, instance unique, mises à jour manuelles, sidecars ffmpeg/ffprobe. |
+| `desktop` | Entrée desktop : le client compile `api/server` et exécute le backend en processus (pas de serveur HTTP requis), configuration de fenêtre/icône (`Dioxus.toml`), dialogues natifs (`rfd`), notifications système (`notify-rust`), instance unique + focus, liens externes (`open`), mises à jour manuelles signées (`minisign-verify`), sidecars ffmpeg/ffprobe. |
 | `web` | Entrée wasm `dioxus::launch` ; le serveur Axum (feature `server`) héberge `packages/api` et sert le front hydraté. |
 | `mobile` | Entrée mobile réservée ; réutilisera `ui` + `api` sans dépendance desktop. |
 
@@ -238,7 +238,7 @@ Tous les travaux longs passent par `JobManager` : l'UI n'attend jamais un traite
 
 ## 6. Binaires ffmpeg / ffprobe
 
-Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-ffmpeg` à porter depuis le projet Tauri) : builds GPL BtbN 9.1 pour Linux/Windows et builds statiques GPL `eugeneware/ffmpeg-static` b6.1.1 pour macOS arm64/x64 (voir [LICENSES.md](LICENSES.md)).
+Les binaires sont téléchargés pour le triple courant par `node scripts/fetch-ffmpeg.mjs [--force] [--target=<triple>]` dans `packages/desktop/binaries/<outil>-<target>` (gitignoré) : builds GPL FFmpeg-Builds (ex-BtbN) 9.1 pour Linux/Windows et builds statiques GPL `eugeneware/ffmpeg-static` b6.1.1 pour macOS arm64/x64 (voir [LICENSES.md](LICENSES.md)). `Dioxus.toml` déclare ces sidecars en `external_bin` pour le bundle ; en développement, `binaries.rs` les résout aussi dans `packages/desktop/binaries/`.
 
 - **Desktop** : binaires empaquetés à côté de l'exécutable (bundles Dioxus desktop) + fallback de développement configurable.
 - **Web** : ffmpeg/ffprobe installés côté serveur (même résolution par réglage/variables/PATH).
@@ -309,11 +309,13 @@ Les binaires sont téléchargés pour le triple courant (script `scripts/fetch-f
 
 ## 7sexies. Intégrations natives desktop (crate `desktop`)
 
-- **Dialogues natifs** (`rfd`, desktop uniquement) : `dialog_pick_file` (text/image/audio/media/archive/executable), `dialog_pick_text_file` (lecture UTF-8 bornée à 1,5 Mo) et `dialog_save_file` (export zip avec nom assaini). Branchés sur l'import texte/zip/média/musique, l'export de projet et le choix des binaires ffmpeg/ffprobe. En web, l'import de fichier passe par un `<input type="file">` (upload) et l'export par téléchargement HTTP.
-- **Instance unique** : côté desktop, une seconde ouverture réaffiche, dé-minimise et focalise la fenêtre existante (crate `single-instance` ou API fenêtre Dioxus). Sans effet côté web.
+- **Dialogues natifs** (`rfd`, desktop uniquement) : `dialog_pick_file` (text/image/audio/media/archive/executable), `dialog_pick_text_file` (lecture UTF-8 bornée à 1,5 Mo), `dialog_pick_lexicon_file` (JSON borné à 500 Ko) et `dialog_save_file` (export zip avec nom assaini). Branchés sur l'import texte/zip/média/musique, l'export de projet et le choix des binaires ffmpeg/ffprobe. En web, l'import texte/lexique passe par un `<input type="file">`, l'export par téléchargement JSON et les liens externes par `window.open`. Les server functions natives vivent dans `packages/api/src/api/desktop.rs` et délèguent au bridge `DesktopOps` (`desktop_bridge.rs`), enregistré au démarrage par `packages/desktop/src/native.rs` ; sans bridge (serveur web), elles renvoient `DESKTOP_ONLY`.
+- **Instance unique** : côté desktop, crate `single-instance` (`fr.applix.story-creator-dx`) ; une seconde ouverture signale la fenêtre existante via un socket Unix (`$XDG_RUNTIME_DIR/story-creator-dx-show.sock`), qui appelle `set_minimized(false)` / `set_visible(true)` / `set_focus()`. La fenêtre est 1400×918 (min 960×640), titre « Story Creator », icône embarquée ; dossier WebView sous `<app_data>/webview`. Sans effet côté web.
 - **Notifications** : côté desktop via `notify-rust`/notification système derrière des server functions locales validées (`notification_permission`, `notification_request_permission`, `notification_send`). L'UI Réglages permet d'activer/désactiver et tester ; les fins de rendu réussies/échouées sont notifiées quand la fenêtre est en arrière-plan. Le web utilise l'API Notification du navigateur si autorisée.
-- **Mises à jour manuelles** : aucune vérification ni installation au démarrage. Les server functions `update_check` et `update_install` sont appelées uniquement par le bouton **Réglages → Mises à jour** (timeout 30 s, redémarrage après installation). Le téléchargement pointe vers GitHub Releases et vérifie la signature avant installation. La clé privée de signature ne doit jamais être commitée.
+- **Mises à jour manuelles** : aucune vérification ni installation au démarrage. Les server functions `update_check` et `update_install` sont appelées uniquement depuis **Réglages → Mises à jour** (timeout 30 s, téléchargement ≤ 300 Mo, redémarrage après installation). Endpoint `latest.json` par défaut `https://github.com/STIFLEUR390/story-creator-dx/releases/latest/download/latest.json` (surcharge `STORY_CREATOR_UPDATE_ENDPOINT`), clé publique minisign `STORY_CREATOR_UPDATE_PUBLIC_KEY` requise pour installer ; la signature de l'artefact de la plateforme est vérifiée avant remplacement de l'exécutable. La clé privée ne doit jamais être commitée. En web, ces actions renvoient un message explicite (desktop uniquement).
 - **DebugPanel (dev uniquement)** : wrapper `api_client` journalisant les appels et événements runtime, avec redaction des champs sensibles ; compilé uniquement en debug.
+- **Sidecars ffmpeg/ffprobe et bundle** : `node scripts/fetch-ffmpeg.mjs` alimente `packages/desktop/binaries/` ; `Dioxus.toml` (`name = "Story Creator"`, `identifier = "com.opencode.story-creator"`, icônes `packages/desktop/assets/icons/*`, `external_bin` ffmpeg/ffprobe) configure le bundle. Résolution : réglage, env, à côté de l'exécutable (`ffmpeg` ou `ffmpeg-<target>`), `packages/desktop/binaries`, puis `PATH`.
+- **Progression Kokoro** : `local_tts.rs` tient un registre global `DownloadTracker` (octets téléchargés/écrits réellement, fichier courant, total, annulation atomique) mis à jour par `download_file` ; `local_tts_download_status(voiceId)` expose l'état courant (`downloading`/`done`/`error`/`cancelled`) et l'UI Réglages → Voix l'interroge toutes les 300 ms pendant le téléchargement. `ensure_models` (téléchargement automatique lors d'une synthèse) partage le même registre ; `local_tts_cancel_download` positionne le drapeau d'annulation coopérative (fichier `.part` conservé pour reprise).
 
 ## 7sexies. Base de données
 

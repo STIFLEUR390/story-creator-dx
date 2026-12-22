@@ -29,6 +29,19 @@ pub async fn settings_binaries_diagnostic() -> ApiResult<BinariesDiagnostic> {
     .await
 }
 
+pub async fn settings_set_binary_path(
+    tool: String,
+    path: Option<String>,
+) -> ApiResult<BinariesDiagnostic> {
+    let args = json!({ "tool": &tool, "path": &path });
+    tracked(
+        "settings_set_binary_path",
+        args,
+        ::api::settings_set_binary_path(tool, path),
+    )
+    .await
+}
+
 pub async fn settings_system_diagnostic() -> ApiResult<SystemDiagnostic> {
     tracked(
         "settings_system_diagnostic",

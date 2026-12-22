@@ -84,31 +84,65 @@ pub async fn ensure_models(paths: &StoragePaths) -> ApiResult<(PathBuf, PathBuf)
         return Ok((model, voices));
     }
     let client = crate::local_tts::download_client()?;
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    if needs_model {
-        crate::local_tts::download_file(
-            &client,
-            MODEL_URL,
-            &model,
-            MODEL_SHA256,
-            MODEL_BYTES,
-            &cancel,
-            |_| {},
-        )
-        .await?;
+    let total_bytes = MODEL_BYTES + VOICES_BYTES;
+    let tracker = crate::local_tts::begin_download(crate::local_tts::VOICE_ID, total_bytes)?;
+    let cancel = tracker.cancel_handle();
+    let result = async {
+        if needs_model {
+            tracker.report_progress(MODEL_FILE_NAME, 0, total_bytes);
+            let progress = tracker.clone();
+            crate::local_tts::download_file(
+                &client,
+                MODEL_URL,
+                &model,
+                MODEL_SHA256,
+                MODEL_BYTES,
+                cancel.as_ref(),
+                move |downloaded| {
+                    progress.report_progress(
+                        MODEL_FILE_NAME,
+                        downloaded.min(MODEL_BYTES),
+                        total_bytes,
+                    );
+                },
+            )
+            .await?;
+        }
+        if needs_voices {
+            tracker.report_progress(VOICES_FILE_NAME, MODEL_BYTES, total_bytes);
+            let progress = tracker.clone();
+            crate::local_tts::download_file(
+                &client,
+                VOICES_URL,
+                &voices,
+                VOICES_SHA256,
+                VOICES_BYTES,
+                cancel.as_ref(),
+                move |downloaded| {
+                    progress.report_progress(
+                        VOICES_FILE_NAME,
+                        MODEL_BYTES + downloaded.min(VOICES_BYTES),
+                        total_bytes,
+                    );
+                },
+            )
+            .await?;
+        }
+        Ok::<(), ApiError>(())
     }
-    if needs_voices {
-        crate::local_tts::download_file(
-            &client,
-            VOICES_URL,
-            &voices,
-            VOICES_SHA256,
-            VOICES_BYTES,
-            &cancel,
-            |_| {},
-        )
-        .await?;
+    .await;
+    match &result {
+        Ok(()) => tracker.finish("done", None),
+        Err(error) => {
+            let status = if error.code == "DOWNLOAD_CANCELLED" {
+                "cancelled"
+            } else {
+                "error"
+            };
+            tracker.finish(status, Some(error.message.clone()));
+        }
     }
+    result?;
     Ok((model, voices))
 }
 

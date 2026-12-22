@@ -2,7 +2,7 @@
 
 | Symptôme | Cause probable | Solution |
 | --- | --- | --- |
-| « Binaire ffmpeg/ffprobe introuvable » | Sidecars absents en dev ou chemin invalide | Lancer le script de téléchargement des sidecars (dev) ; dans l'application installée, vérifier Réglages → Diagnostic et les chemins `ffmpeg_path` / `ffprobe_path` (ou variables `STORY_CREATOR_FFMPEG_PATH` / `STORY_CREATOR_FFPROBE_PATH`) ; en web, installer ffmpeg/ffprobe sur le serveur |
+| « Binaire ffmpeg/ffprobe introuvable » | Sidecars absents en dev ou chemin invalide | En dev desktop, lancer `node scripts/fetch-ffmpeg.mjs` ; dans l'application installée, vérifier Réglages → Diagnostic et les chemins `ffmpeg_path` / `ffprobe_path` (ou variables `STORY_CREATOR_FFMPEG_PATH` / `STORY_CREATOR_FFPROBE_PATH`) ; en web, installer ffmpeg/ffprobe sur le serveur |
 | Voix locale Kokoro échoue | Modèle/voix absent ou téléchargement interrompu | Vérifier l'accès réseau au premier appel ; les fichiers sont dans `models/kokoro/` (SHA-256 vérifié) ; surcharger en dev avec `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH` |
 | Téléchargement de voix bloqué ou interrompu | Coupure réseau | Cliquer **Annuler** puis relancer **Télécharger** : le fichier `.part` est repris et vérifié SHA-256 à la fin |
 | « Clé API absente » / erreur keyring | Clé non saisie ou trousseau OS indisponible | Réglages → Fournisseurs → Enregistrer la clé, ou définir la variable d'environnement `STORY_CREATOR_API_KEY_<ID>` (développement) |

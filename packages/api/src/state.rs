@@ -1,6 +1,4 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use rusqlite::Connection;
@@ -14,7 +12,6 @@ pub struct AppState {
     pub paths: StoragePaths,
     pub jobs: Arc<JobManager>,
     pub http: reqwest::Client,
-    pub downloads: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
 }
 
 impl AppState {
@@ -36,7 +33,6 @@ impl AppState {
             paths,
             jobs,
             http,
-            downloads: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 

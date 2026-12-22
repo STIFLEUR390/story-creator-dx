@@ -128,24 +128,26 @@ fn resolve_binary_with_path(
     }
 
     let file_name = kind.file_name();
+    let target = env!("TARGET_TRIPLE");
+    let sidecar_name = format!(
+        "{}-{}{}",
+        kind.as_str(),
+        target,
+        std::env::consts::EXE_SUFFIX
+    );
     if let Some(directory) = exe_dir {
-        let candidate = directory.join(&file_name);
-        if is_file(&candidate) {
-            return Ok(ResolvedBinary {
-                path: candidate,
-                source: "bundled".to_string(),
-            });
+        for candidate_name in [file_name.clone(), sidecar_name.clone()] {
+            let candidate = directory.join(candidate_name);
+            if is_file(&candidate) {
+                return Ok(ResolvedBinary {
+                    path: candidate,
+                    source: "bundled".to_string(),
+                });
+            }
         }
     }
 
     if let Some(directory) = dev_dir {
-        let target = env!("TARGET_TRIPLE");
-        let sidecar_name = format!(
-            "{}-{}{}",
-            kind.as_str(),
-            target,
-            std::env::consts::EXE_SUFFIX
-        );
         for candidate_name in [sidecar_name, file_name.clone()] {
             let candidate = directory.join(candidate_name);
             if is_file(&candidate) {
@@ -165,7 +167,7 @@ fn resolve_binary_with_path(
     }
 
     Err(format!(
-        "{} introuvable. Installez-le, placez-le en sidecar ou configurez un chemin dans Réglages.",
+        "{} introuvable. Lancez `node scripts/fetch-ffmpeg.mjs` ou configurez un chemin dans Réglages.",
         kind.as_str()
     ))
 }
@@ -341,7 +343,7 @@ pub fn diagnose(connection: &Connection) -> BinariesDiagnostic {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|path| path.parent().map(Path::to_path_buf));
-    let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
+    let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../desktop/binaries");
     diagnose_with(connection, exe_dir.as_deref(), Some(dev_dir.as_path()))
 }
 
@@ -349,7 +351,7 @@ pub fn tool_path(connection: &Connection, kind: BinaryKind) -> ApiResult<PathBuf
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|path| path.parent().map(Path::to_path_buf));
-    let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
+    let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../desktop/binaries");
     resolve_binary(
         connection,
         kind,

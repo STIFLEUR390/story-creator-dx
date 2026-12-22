@@ -180,6 +180,26 @@ pub fn DashboardPage() -> Element {
                         "Actualiser"
                     }
                     Button {
+                        icon: Some("upload".to_string()),
+                        onclick: move |_| {
+                            let mut refresh = refresh;
+                            spawn(async move {
+                                match api_client::dialog_pick_file("archive".to_string()).await {
+                                    Ok(Some(path)) => match api_client::project_import_zip(path).await {
+                                        Ok(project) => {
+                                            notify(ui, ToastKind::Success, format!("Projet importé : {}", project.name));
+                                            refresh.set(refresh() + 1);
+                                        }
+                                        Err(error) => notify(ui, ToastKind::Error, error.message),
+                                    },
+                                    Ok(None) => {}
+                                    Err(error) => notify(ui, ToastKind::Error, error.message),
+                                }
+                            });
+                        },
+                        "Importer un ZIP"
+                    }
+                    Button {
                         variant: "primary".to_string(),
                         icon: Some("plus".to_string()),
                         onclick: move |_| {
@@ -290,6 +310,7 @@ pub fn DashboardPage() -> Element {
                             let quiet_id = project.id.clone();
                             let dup_id = project.id.clone();
                             let export_id = project.id.clone();
+                            let export_name = project.name.clone();
                             let archive_id = project.id.clone();
                             let archive_flag = !project.is_archived;
                             let delete_overview = overview.clone();
@@ -371,16 +392,30 @@ pub fn DashboardPage() -> Element {
                                                 small: true,
                                                 variant: "ghost".to_string(),
                                                 icon: Some("download".to_string()),
-                                                aria_label: Some("Exporter JSON".to_string()),
-                                                title: "Exporter JSON",
+                                                aria_label: Some("Exporter le projet".to_string()),
+                                                title: "Exporter (ZIP en desktop, JSON en web)",
                                                 onclick: move |_| {
                                                     let id = export_id.clone();
+                                                    let name = export_name.clone();
                                                     spawn(async move {
-                                                        match api_client::project_get(id).await {
-                                                            Ok(project) => {
-                                                                if let Ok(json) = serde_json::to_string_pretty(&project) {
-                                                                    download_text(&format!("{}.json", slugify(&project.name)), &json, "application/json");
-                                                                    notify(ui, ToastKind::Success, "Projet exporté (JSON)");
+                                                        let default_name = format!("{}.zip", slugify(&name));
+                                                        match api_client::dialog_save_file("archive".to_string(), Some(default_name)).await {
+                                                            Ok(Some(destination)) => {
+                                                                match api_client::project_export_zip(id, destination).await {
+                                                                    Ok(path) => notify(ui, ToastKind::Success, format!("Projet exporté (ZIP) : {path}")),
+                                                                    Err(error) => notify(ui, ToastKind::Error, error.message),
+                                                                }
+                                                            }
+                                                            Ok(None) => {}
+                                                            Err(error) if error.code == "DESKTOP_ONLY" => {
+                                                                match api_client::project_get(id).await {
+                                                                    Ok(project) => {
+                                                                        if let Ok(json) = serde_json::to_string_pretty(&project) {
+                                                                            download_text(&format!("{}.json", slugify(&project.name)), &json, "application/json");
+                                                                            notify(ui, ToastKind::Success, "Projet exporté (JSON)");
+                                                                        }
+                                                                    }
+                                                                    Err(error) => notify(ui, ToastKind::Error, error.message),
                                                                 }
                                                             }
                                                             Err(error) => notify(ui, ToastKind::Error, error.message),

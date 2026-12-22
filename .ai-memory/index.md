@@ -18,10 +18,10 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 
 - Portage du projet Tauri de référence : ne pas réintroduire Tauri/Astro/React/JS.
 - Les appels front → backend passent par `packages/ui/src/api_client/` → server functions `packages/api`.
-- Les APIs natives desktop restent dans `packages/desktop`, jamais dans `ui`/`api` partagés.
+- Les implémentations natives desktop restent dans `packages/desktop` ; les server functions desktop validées vivent dans `packages/api/src/api/desktop.rs` et délèguent au bridge `DesktopOps`, jamais d'API native dans `ui`.
 - Le backend est validé aux frontières (voir `docs/SECURITY_AUDIT.md`).
 - Préférences UI via les clés `settings` `ui_theme`, `ui_animations_enabled`, `ui_notifications_enabled`, `ui_current_project_id`, `ui_current_episode_id`.
-- Le DebugPanel n'existe qu'en `debug_assertions` (raccourci Ctrl/⌘+D) et redacte `apiKey/password/secret/token/authorization`. Les actions d'import/upload média/web attendent DX-8 ; les dialogues/notifications natifs attendent DX-7.
+- Le DebugPanel n'existe qu'en `debug_assertions` (raccourci Ctrl/⌘+D) et redacte `apiKey/password/secret/token/authorization`. Les actions d'import/upload média/web attendent DX-8 ; les dialogues/notifications/mises à jour natifs DX-7 passent par le bridge `DesktopOps` (`api/src/desktop_bridge.rs`), enregistré par `packages/desktop` au démarrage (client desktop : backend `api/server` embarqué en processus).
 
 ## État
 
@@ -32,15 +32,29 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 - DX-4 production média porté dans `packages/api` : voix off ligne par ligne (cache/signature/`lineIds`/timings), Kokoro local (`models/kokoro/`, catalogue `local_tts_*` avec reprise/annulation/SHA-256), lexique de prononciation par projet (orthographique + IPA converti en phonèmes Kokoro pour la synthèse audio seule), bibliothèque médias, images storyboard par lots de 3, bande son (nappe/musique, ducking, loudnorm -16 LUFS), revue/planche contact ; 76 tests backend, 8 smoke ignorés.
 - DX-3 porté dans `packages/api` : bible projet (ton/époque/palette/style), personnages et lieux (CRUD + rafraîchissement prompts/manifeste + obsolescence images), découpage LLM JSON structuré et transactionnel, édition manuelle épisodes/scènes/lignes + réordonnancement + régénération ligne, storyboard `N=ceil(durée/3,6 s)` avec prompts/hash/focus ; 61 tests backend.
 - TTS local Kokoro-82M intégré dans `packages/api/src/kokoro.rs` (kokoro-micro/ONNX Runtime, voix `ff_siwis`, modèle/voix vérifiés SHA-256 dans `models/kokoro/`, provider `local-kokoro`) ; Piper retiré ; `vendor/ort-sys` patch TLS Rustls pour build sans OpenSSL. 55 tests backend, 7 smoke ignorés.
-- DX-6 UI Dioxus portée (`packages/ui`, `App`/`Route`, pages `/`, `/wizard`, `/studio`, `/settings`, composants partagés, `api_client`, DebugPanel Ctrl+D en `debug_assertions` avec redaction, thème sombre/clair/système, responsive 360→1920, safe zones, `prefers-reduced-motion`, 5 tests UI ; total workspace 93 tests). Entrées `web`, `desktop`, `mobile` lancent `ui::App`.
-- Restent à porter : DX-7 desktop natif, DX-8 web/Dokploy + uploads/téléchargements, DX-9 CI/release/docs finales, DX-10 E2E, DX-11 auth par défaut, DX-12 défauts éditables partout, DX-13 découpage multi-parties fiable, DX-14 métadonnées manuelles, DX-15 publication automatique.
+- DX-6 UI Dioxus portée (`packages/ui`, `App`/`Route`, pages `/`, `/wizard`, `/studio`, `/settings`, composants partagés, `api_client`, DebugPanel Ctrl+D en `debug_assertions` avec redaction, thème sombre/clair/système, responsive 360→1920, safe zones, `prefers-reduced-motion`, 5 tests UI ; `cargo test --workspace` = 96 passés + 10 smoke ignorés, + 2 tests desktop natif sous `--features desktop`). Entrées `web`, `desktop`, `mobile` lancent `ui::App`.
+- DX-7 desktop natif porté (`packages/desktop/src/native.rs`, bridge `DesktopOps`, `Dioxus.toml`, `scripts/fetch-ffmpeg.mjs`, mises à jour GitHub minisign, progression Kokoro réelle via `local_tts_download_status`). Vérifié : `dx build --desktop --package desktop`, `dx build --web --package web`, bundle `.deb` avec sidecars ffmpeg/ffprobe, démarrage du client desktop sous Xvfb + instance unique, progression/annulation Kokoro réelle dans Réglages → Voix via `agent-browser`.
+- Restent à porter : DX-8 web/Dokploy + uploads/téléchargements, DX-9 CI/release/docs finales, DX-10 E2E, DX-11 auth par défaut, DX-12 défauts éditables partout, DX-13 découpage multi-parties fiable, DX-14 métadonnées manuelles, DX-15 publication automatique.
 - Documentation adaptée le 2026-12-21 ; filenames : `docs/API.md` remplace `docs/IPC.md`.
 
 ## Commandes utiles
 
 ```bash
+node scripts/fetch-ffmpeg.mjs
 dx serve --desktop --package desktop
+dx build --desktop --package desktop
 dx serve --web --package web
 cargo check --workspace
 cargo test --workspace
+cargo test -p desktop --features desktop native::server::tests
+node scripts/fetch-ffmpeg.mjs
+dx build --desktop --package desktop
+dx bundle --desktop --package desktop --package-types deb
+dx build --web --package web
 ```
+
+## Pièges connus
+
+- Desktop Dioxus fullstack : la fonctionnalité `desktop` active `api/server` pour exécuter les server functions en processus (pas de serveur HTTP local). Le `with_navigation_handler` doit laisser passer `dioxus://` / `http(s)://dioxus.*` sinon la webview reste blanche ; les liens externes passent par `open::that`.
+- `Dioxus.toml` (racine) porte le bundle/icônes/`external_bin` ffmpeg/ffprobe ; les sidecars sont dans `packages/desktop/binaries/` (gitignoré) et résolus en dev par `binaries.rs`.
+- `dx` 0.7.12 construit à la fois le client (`desktop`) et un serveur (`server`) pour les crates fullstack ; ne pas paralléliser les builds lourds dans ce conteneur (~2,5 Go de RAM, disque limité).

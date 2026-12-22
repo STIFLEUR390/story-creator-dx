@@ -1,4 +1,5 @@
 mod bible;
+mod desktop;
 mod library;
 mod local_tts;
 mod media;
@@ -18,6 +19,7 @@ mod subtitles;
 mod voice;
 
 pub use bible::*;
+pub use desktop::*;
 pub use library::*;
 pub use local_tts::*;
 pub use media::*;

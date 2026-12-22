@@ -21,7 +21,7 @@ Date : 2026-12-21. Décision mise à jour : le TTS local utilise **Kokoro-82M in
 
 - `packages/api/src/kokoro.rs` : résolution des chemins, cache des moteurs chargés, synthèse bloquante exécutée via `spawn_blocking`, écriture WAV.
 - `pronunciation.rs` / `voice.rs` : conversion IPA → phonèmes Kokoro (`kokoro_phoneme_plan`) pour la seule synthèse locale, texte original conservé pour sous-titres.
-- `packages/api/src/local_tts.rs` : catalogue du bundle Kokoro FR, téléchargement reprenable/annulable (`.part` + Range + SHA-256), suppression sûre ; server functions `local_tts_*`.
+- `packages/api/src/local_tts.rs` : catalogue du bundle Kokoro FR, téléchargement reprenable/annulable (`.part` + Range + SHA-256), registre `DownloadTracker` partagé entre téléchargement explicite et téléchargement automatique (`kokoro::ensure_models`) ; progression réelle en octets exposée par `local_tts_download_status`, annulation coopérative par `local_tts_cancel_download`, suppression sûre ; server functions `local_tts_*`. L'UI Réglages → Voix interroge le statut toutes les 250 ms pendant un téléchargement et affiche octets/total, fichier courant et pourcentage.
 - `packages/api/src/tts.rs` : branche `local-kokoro` prioritaire (format WAV forcé, cache `cache/tts`, `ffprobe`), puis fallback cloud par priorité.
 - `packages/api/src/providers.rs` : kind `local-kokoro`, test de connexion local sans réseau, réinitialisation des défauts.
 - `packages/api/src/seed.rs` : provider `local-kokoro` et profil `voice-preset-local-kokoro`.
@@ -33,3 +33,4 @@ Date : 2026-12-21. Décision mise à jour : le TTS local utilise **Kokoro-82M in
 - `tts::tests::real_kokoro_synthesis_writes_wav_and_cache` (ignoré par défaut) : synthèse réelle avec les fichiers modèle/voix fournis par les variables `STORY_CREATOR_KOKORO_*`, vérifie WAV + cache.
 - `seed::tests::migrates_removed_piper_defaults_to_kokoro` : migration des anciens défauts.
 - `phonetic.rs` : réécriture LLM phonétique (`pronunciation_rewrite_text`) avec schéma JSON, garde-fous et repli lexique ; test réel FreeLLMAPI ignoré.
+- `local_tts::tests::download_tracker_reports_real_progress_and_cancellation` : conflit de téléchargement, progression octets/fichier, annulation et statut terminal.

@@ -12,6 +12,8 @@ mod binaries;
 #[cfg(feature = "server")]
 mod db;
 #[cfg(feature = "server")]
+mod desktop_bridge;
+#[cfg(feature = "server")]
 mod images;
 #[cfg(feature = "server")]
 mod jobs;
@@ -66,6 +68,8 @@ mod voice;
 
 mod api;
 pub use api::*;
+#[cfg(feature = "server")]
+pub use desktop_bridge::{register_desktop_ops, BoxApiFuture, DesktopOps};
 
 use dioxus::prelude::*;
 

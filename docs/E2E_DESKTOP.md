@@ -6,7 +6,7 @@ Objectif : exécuter un épisode complet depuis l'interface desktop (import text
 
 ```bash
 cargo build --workspace
-# sidecars ffmpeg/ffprobe (script de téléchargement à porter)
+# sidecars ffmpeg/ffprobe (node scripts/fetch-ffmpeg.mjs)
 # Fournir les clés au fallback développement (ou les saisir dans Réglages → Fournisseurs) :
 export STORY_CREATOR_API_KEY_FREELLMAPI="..."
 export STORY_CREATOR_API_KEY_OPENROUTER="..."

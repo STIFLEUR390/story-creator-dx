@@ -2,7 +2,7 @@
 
 Date : 2026-12-21. Périmètre : portage Dioxus 0.7.1 (workspace `packages/{ui,api,web,desktop,mobile}`), workflows CI/release à venir, dépendances Rust. Objectif : reprendre les garanties du projet Tauri `story-creator` (clés API, SSRF, path traversal, archives, processus ffmpeg, fichiers temporaires) et couvrir les nouveaux risques propres à Dioxus fullstack (surface HTTP des server functions, mode web).
 
-> **État** : backend DX-1→DX-5 et UI DX-6 portés ; l'audit ci-dessous décrit le modèle de sécurité **cible** à maintenir pendant le portage et les points de vigilance restant à implémenter dans `packages/desktop` et `packages/web` (auth DX-11, uploads/DX-8, desktop DX-7).
+> **État** : backend DX-1→DX-5, UI DX-6 et desktop natif DX-7 portés ; l'audit ci-dessous décrit le modèle de sécurité **cible** à maintenir et les points de vigilance restant à implémenter dans `packages/web` (auth DX-11, uploads/DX-8).
 
 ## 1. Vérifications automatisées (cible)
 

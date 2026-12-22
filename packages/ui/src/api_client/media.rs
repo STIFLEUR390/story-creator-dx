@@ -4,10 +4,10 @@ use serde_json::json;
 
 use api::error::ApiResult;
 use api::models::{
-    EpisodeImageRequest, EpisodeImagesResult, EpisodeTimings, MediaAsset, MediaPreview,
-    RegenerateShotImageInput, SoundtrackMixResult, SoundtrackPreviewResult, SoundtrackSettings,
-    StoryboardResult, UpdateShotInput, UpdateSoundtrackInput, VoiceGenerateInput,
-    VoiceGenerationResult, VoiceProfile,
+    EpisodeImageRequest, EpisodeImagesResult, EpisodeTimings, ImportMediaInput, MediaAsset,
+    MediaPreview, RegenerateShotImageInput, SoundtrackMixResult, SoundtrackPreviewResult,
+    SoundtrackSettings, StoryboardResult, UpdateShotInput, UpdateSoundtrackInput,
+    VoiceGenerateInput, VoiceGenerationResult, VoiceProfile,
 };
 
 use super::tracked;
@@ -34,6 +34,11 @@ pub async fn media_list(
         ::api::media_list(project_id, kind.map(str::to_string), favorites_only),
     )
     .await
+}
+
+pub async fn media_import_file(input: ImportMediaInput) -> ApiResult<MediaAsset> {
+    let args = json!({ "input": &input });
+    tracked("media_import_file", args, ::api::media_import_file(input)).await
 }
 
 pub async fn media_preview(id: String) -> ApiResult<MediaPreview> {
@@ -198,6 +203,21 @@ pub async fn soundtrack_update(
         "soundtrack_update",
         args,
         ::api::soundtrack_update(episode_id, input),
+    )
+    .await
+}
+
+pub async fn soundtrack_import_music(
+    episode_id: String,
+    source_path: String,
+    loop_music: Option<bool>,
+) -> ApiResult<SoundtrackSettings> {
+    let args =
+        json!({ "episodeId": &episode_id, "sourcePath": &source_path, "loopMusic": loop_music });
+    tracked(
+        "soundtrack_import_music",
+        args,
+        ::api::soundtrack_import_music(episode_id, source_path, loop_music),
     )
     .await
 }

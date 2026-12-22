@@ -52,6 +52,26 @@ pub async fn project_set_archived(id: String, archived: bool) -> ApiResult<Proje
     .await
 }
 
+pub async fn project_export_zip(id: String, destination: String) -> ApiResult<String> {
+    let args = json!({ "id": &id, "destination": &destination });
+    tracked(
+        "project_export_zip",
+        args,
+        ::api::project_export_zip(id, destination),
+    )
+    .await
+}
+
+pub async fn project_import_zip(zip_path: String) -> ApiResult<Project> {
+    let args = json!({ "zipPath": &zip_path });
+    tracked(
+        "project_import_zip",
+        args,
+        ::api::project_import_zip(zip_path),
+    )
+    .await
+}
+
 pub async fn project_cleanup_orphans() -> ApiResult<CleanupReport> {
     tracked(
         "project_cleanup_orphans",

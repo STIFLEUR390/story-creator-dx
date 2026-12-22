@@ -111,8 +111,7 @@ pub fn download_text(filename: &str, content: &str, mime: &str) {
     }
 }
 
-/// Let the user pick a local text file and return its content.
-pub async fn pick_text_file() -> Option<String> {
+async fn pick_text_file_browser() -> Option<String> {
     #[cfg(not(feature = "server"))]
     {
         let mut eval = document::eval(
@@ -136,6 +135,99 @@ pub async fn pick_text_file() -> Option<String> {
     #[cfg(feature = "server")]
     {
         None
+    }
+}
+
+/// Let the user pick a local text file (native `rfd` dialog on desktop, file
+/// input in the browser on web).
+pub async fn pick_text_file() -> Option<String> {
+    match crate::api_client::dialog_pick_text_file().await {
+        Ok(Some(selection)) => Some(selection.content),
+        Ok(None) => None,
+        Err(error) if error.code == "DESKTOP_ONLY" => pick_text_file_browser().await,
+        Err(_) => None,
+    }
+}
+
+/// Pick a pronunciation lexicon JSON file with the desktop filter when available.
+pub async fn pick_lexicon_file() -> Result<Option<String>, String> {
+    match crate::api_client::dialog_pick_lexicon_file().await {
+        Ok(Some(selection)) => Ok(Some(selection.content)),
+        Ok(None) => Ok(None),
+        Err(error) if error.code == "DESKTOP_ONLY" => Ok(pick_text_file_browser().await),
+        Err(error) => Err(error.message),
+    }
+}
+
+/// Open an external URL natively on desktop, or in a new browser tab on web.
+pub async fn open_external_url(url: &str) -> Result<(), String> {
+    match crate::api_client::open_external_url(url.to_string()).await {
+        Ok(()) => Ok(()),
+        Err(error) if error.code == "DESKTOP_ONLY" => {
+            #[cfg(not(feature = "server"))]
+            {
+                let url = serde_json::to_string(url).unwrap_or_else(|_| "\"\"".to_string());
+                document::eval(&format!("window.open({url}, '_blank', 'noopener');"));
+                Ok(())
+            }
+            #[cfg(feature = "server")]
+            {
+                Err(error.message)
+            }
+        }
+        Err(error) => Err(error.message),
+    }
+}
+
+/// Send a desktop notification through the native backend, or fall back to the
+/// browser Notification API on the web.
+pub async fn send_notification(title: &str, body: &str) -> Result<(), String> {
+    match crate::api_client::notification_request_permission().await {
+        Ok(permission) if permission == "granted" => {
+            match crate::api_client::notification_send(title.to_string(), body.to_string()).await {
+                Ok(()) => Ok(()),
+                Err(error) if error.code == "DESKTOP_ONLY" => {
+                    browser_notify(title, body);
+                    Ok(())
+                }
+                Err(error) => Err(error.message),
+            }
+        }
+        Ok(_) => Err("Notifications refusées par le système".to_string()),
+        Err(error) if error.code == "DESKTOP_ONLY" => {
+            browser_notify(title, body);
+            Ok(())
+        }
+        Err(error) => Err(error.message),
+    }
+}
+
+pub fn browser_notify(title: &str, body: &str) {
+    #[cfg(not(feature = "server"))]
+    {
+        let title =
+            serde_json::to_string(title).unwrap_or_else(|_| "\"Story Creator\"".to_string());
+        let body = serde_json::to_string(body).unwrap_or_else(|_| "\"\"".to_string());
+        let script = format!(
+            r#"
+            (async function() {{
+                if (!('Notification' in window)) return;
+                try {{
+                    if (Notification.permission === 'default') {{
+                        await Notification.requestPermission();
+                    }}
+                    if (Notification.permission === 'granted') {{
+                        new Notification({title}, {{ body: {body} }});
+                    }}
+                }} catch (_) {{}}
+            }})();
+            "#
+        );
+        document::eval(&script);
+    }
+    #[cfg(feature = "server")]
+    {
+        let _ = (title, body);
     }
 }
 

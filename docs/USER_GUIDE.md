@@ -69,7 +69,7 @@ Les presets sont consultables et modifiables depuis **Réglages → Styles & pla
 
 ## 5. Dépannage
 
-- **Binaires manquants** : renseigner un chemin dans **Réglages → Diagnostic** (`ffmpeg_path` / `ffprobe_path`), ou variables `STORY_CREATOR_FFMPEG_PATH` / `STORY_CREATOR_FFPROBE_PATH`. En développement desktop, lancer le script de téléchargement des sidecars (à porter depuis le projet Tauri). En version web, installer ffmpeg/ffprobe sur le serveur.
+- **Binaires manquants** : renseigner un chemin dans **Réglages → Diagnostic** (`ffmpeg_path` / `ffprobe_path`), ou variables `STORY_CREATOR_FFMPEG_PATH` / `STORY_CREATOR_FFPROBE_PATH`. En développement desktop, lancer `node scripts/fetch-ffmpeg.mjs` (sidecars dans `packages/desktop/binaries/`). En version web, installer ffmpeg/ffprobe sur le serveur.
 - **Aucun encodeur H.264** : le diagnostic liste les encodeurs détectés (`libx264`, `libopenh264`, `h264_vaapi`, `h264_nvenc`, `h264_qsv`, `h264_videotoolbox`, `h264_amf`). Utiliser un build ffmpeg avec au moins un encodeur H.264.
 - **Polices de sous-titres** : les polices sont détectées parmi celles installées sur le système (`fc-list` sous Linux) et validées pour éviter l'injection ASS. Installer une police française lisible (ex. DejaVu Sans) si la liste est vide.
 - **Sous-titres hors cadre** : réduire taille/contour ou augmenter la marge verticale ; vérifier les safe zones du preset plateforme.

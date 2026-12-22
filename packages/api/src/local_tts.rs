@@ -1,18 +1,123 @@
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use futures::StreamExt;
 use sha2::{Digest, Sha256};
 
 use crate::error::{ApiError, ApiResult};
 use crate::kokoro;
-use crate::models::LocalTtsVoice;
+use crate::models::{LocalTtsVoice, LocalVoiceDownloadEvent};
 use crate::storage::StoragePaths;
 
 /// Identifiant catalogue du bundle Kokoro-82M + voix française SIWIS.
 pub const VOICE_ID: &str = "kokoro-ff-siwis";
 const VOICE_LABEL: &str = "Siwis — Kokoro-82M (français, recommandé)";
+
+type DownloadMap = HashMap<String, DownloadTracker>;
+
+fn downloads() -> &'static Mutex<DownloadMap> {
+    static DOWNLOADS: OnceLock<Mutex<DownloadMap>> = OnceLock::new();
+    DOWNLOADS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Live progress for a model download. The tracker is shared between the
+/// blocking download future and the `local_tts_download_status` polling server
+/// function so the UI progress bar reflects real bytes written to disk.
+#[derive(Clone)]
+pub struct DownloadTracker {
+    cancel: Arc<AtomicBool>,
+    event: Arc<Mutex<LocalVoiceDownloadEvent>>,
+}
+
+impl DownloadTracker {
+    fn new(voice_id: &str, total_bytes: u64) -> Self {
+        Self {
+            cancel: Arc::new(AtomicBool::new(false)),
+            event: Arc::new(Mutex::new(LocalVoiceDownloadEvent {
+                voice_id: voice_id.to_string(),
+                file_name: String::new(),
+                downloaded_bytes: 0,
+                total_bytes: total_bytes.max(1),
+                status: "downloading".to_string(),
+                error: None,
+            })),
+        }
+    }
+
+    pub fn cancel_handle(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.cancel)
+    }
+
+    pub fn report_progress(&self, file_name: &str, downloaded_bytes: u64, total_bytes: u64) {
+        if let Ok(mut event) = self.event.lock() {
+            event.file_name = file_name.to_string();
+            event.total_bytes = total_bytes.max(1);
+            event.downloaded_bytes = downloaded_bytes.min(event.total_bytes);
+            event.status = "downloading".to_string();
+            event.error = None;
+        }
+    }
+
+    pub fn finish(&self, status: &str, error: Option<String>) {
+        if let Ok(mut event) = self.event.lock() {
+            event.status = status.to_string();
+            event.error = error;
+            if status == "done" {
+                event.downloaded_bytes = event.total_bytes;
+            }
+        }
+    }
+
+    pub fn snapshot(&self) -> Option<LocalVoiceDownloadEvent> {
+        self.event.lock().ok().map(|event| event.clone())
+    }
+}
+
+/// Start an explicit download; conflicts when a download is already running.
+pub fn begin_download(voice_id: &str, total_bytes: u64) -> ApiResult<DownloadTracker> {
+    let mut map = downloads()
+        .lock()
+        .map_err(|_| ApiError::internal("Registre de téléchargements empoisonné"))?;
+    if let Some(existing) = map.get(voice_id) {
+        if existing
+            .snapshot()
+            .is_some_and(|event| event.status == "downloading")
+        {
+            return Err(ApiError::conflict(format!(
+                "Téléchargement déjà en cours pour {voice_id}"
+            )));
+        }
+    }
+    let tracker = DownloadTracker::new(voice_id, total_bytes);
+    map.insert(voice_id.to_string(), tracker.clone());
+    Ok(tracker)
+}
+
+pub fn cancel_download(voice_id: &str) -> bool {
+    let Ok(map) = downloads().lock() else {
+        return false;
+    };
+    if let Some(tracker) = map.get(voice_id) {
+        if tracker
+            .snapshot()
+            .is_some_and(|event| event.status == "downloading")
+        {
+            tracker.cancel.store(true, Ordering::SeqCst);
+            return true;
+        }
+    }
+    false
+}
+
+pub fn download_status(voice_id: &str) -> Option<LocalVoiceDownloadEvent> {
+    downloads()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(voice_id).and_then(DownloadTracker::snapshot))
+}
 
 pub fn download_client() -> ApiResult<reqwest::Client> {
     reqwest::Client::builder()
@@ -203,6 +308,33 @@ mod tests {
     use std::net::TcpListener;
     use std::thread;
     use tempfile::tempdir;
+
+    #[test]
+    fn download_tracker_reports_real_progress_and_cancellation() {
+        let id = "test-progress-kokoro";
+        let tracker = begin_download(id, 1000).unwrap();
+        assert!(begin_download(id, 1000).is_err());
+        tracker.report_progress("kokoro-v1.0.onnx", 250, 1000);
+        let event = download_status(id).unwrap();
+        assert_eq!(event.status, "downloading");
+        assert_eq!(event.downloaded_bytes, 250);
+        assert_eq!(event.total_bytes, 1000);
+        assert_eq!(event.file_name, "kokoro-v1.0.onnx");
+        assert!(cancel_download(id));
+        assert!(tracker.cancel_handle().load(Ordering::SeqCst));
+        tracker.finish("cancelled", Some("annulé".to_string()));
+        let event = download_status(id).unwrap();
+        assert_eq!(event.status, "cancelled");
+        assert_eq!(event.error.as_deref(), Some("annulé"));
+
+        let tracker = begin_download(id, 500).unwrap();
+        tracker.report_progress("voices-v1.0.bin", 500, 500);
+        tracker.finish("done", None);
+        let event = download_status(id).unwrap();
+        assert_eq!(event.status, "done");
+        assert_eq!(event.downloaded_bytes, 500);
+        assert_eq!(event.error, None);
+    }
 
     #[test]
     fn catalog_exposes_one_verified_french_kokoro_bundle() {

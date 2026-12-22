@@ -1,6 +1,6 @@
 # Story Creator DX — instructions agents
 
-Portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (app local-first de vidéos 9:16 : IA texte/image/voix, ffmpeg). Le backend (DX-1→DX-5) et l'UI Dioxus (DX-6) sont portés ; les intégrations natives desktop (DX-7), web/Dokploy (DX-8) et les fonctionnalités DX-9→DX-15 restent à porter. Docs de référence : `docs/ROADMAP.md` (étapes DX-0→DX-10 et état réel), `docs/ARCHITECTURE.md` (cible), `docs/API.md` (server functions, remplace l'ancien `IPC.md`), `docs/SECURITY_AUDIT.md`, `docs/TTS_FR_PRONUNCIATION_AGENT.md` (base de connaissances pour l'agent LLM de prétraitement phonétique français à configurer en DX-4), `.ai-memory/index.md`.
+Portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (app local-first de vidéos 9:16 : IA texte/image/voix, ffmpeg). Le backend (DX-1→DX-5), l'UI Dioxus (DX-6) et le desktop natif (DX-7) sont portés ; web/Dokploy (DX-8) et les fonctionnalités DX-9→DX-15 restent à porter. Docs de référence : `docs/ROADMAP.md` (étapes DX-0→DX-10 et état réel), `docs/ARCHITECTURE.md` (cible), `docs/API.md` (server functions, remplace l'ancien `IPC.md`), `docs/SECURITY_AUDIT.md`, `docs/TTS_FR_PRONUNCIATION_AGENT.md` (base de connaissances pour l'agent LLM de prétraitement phonétique français à configurer en DX-4), `.ai-memory/index.md`.
 
 ## Stack et domaine (cible)
 
@@ -18,9 +18,9 @@ Portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/
 ## Workspace et conventions
 
 - Workspace Cargo dans `packages/` : `ui` (composants partagés, dépend d'`api`), `api` (server functions), entrées `web`, `desktop`, `mobile` (réserve).
-- Features par crate : `web = ["dioxus/web"]`, `desktop = ["dioxus/desktop"]`, `mobile = ["dioxus/mobile"]`, `server = ["dioxus/server", "ui/server"]` ; garder cette structure pour que `dx` détecte client/serveur.
+- Features par crate : `web = ["dioxus/web"]`, `desktop = ["dioxus/desktop", "dep:api", "api/server", ...dépendances natives rfd/notify/open/reqwest/minisign]` (le client desktop embarque le backend en processus), `mobile = ["dioxus/mobile"]`, `server = ["dioxus/server", "ui/server", "api/server"]` ; garder cette structure pour que `dx` détecte client/serveur.
 - État actuel du code : `packages/api` expose les server functions DX-1→DX-5 (projets/stockage, jobs, settings, providers, styles, médias, bible/scénario/storyboard, production voix/images/soundtrack, rendering/QA, prononciation/TTS Kokoro). `packages/ui` expose `App` + `Route` (layout `AppShell`) et les modules `api_client/*` (un module par domaine, tous les appels passent par là), `state` (contexte `AppUi`, toasts, préférences persistées dans `settings` sous `ui_*`), `components/*` (primitives + composants partagés), `features/*` (dashboard `/`, wizard `/wizard`, studio `/studio`, settings `/settings`), `debug` (DebugPanel dev uniquement) ; `packages/{web,desktop,mobile}/src/main.rs` lancent `ui::App`. CSS : tokens et composants dans `packages/ui/assets/app.css` (thèmes `dark`/`light`/`system`, responsive 360→1920, safe zones, `prefers-reduced-motion` et `data-motion`).
-- UI : jamais d'appel server function direct depuis un composant — passer par `packages/ui/src/api_client` ; préférences UI via `settings_get/set` (clés `ui_theme`, `ui_animations_enabled`, `ui_notifications_enabled`, `ui_current_project_id`, `ui_current_episode_id`) ; DebugPanel visible seulement en `debug_assertions` (Ctrl/⌘+D) avec redaction des champs sensibles ; pas d'import/upload web finalisé avant DX-8 (les actions natives desktop arrivent en DX-7).
+- UI : jamais d'appel server function direct depuis un composant — passer par `packages/ui/src/api_client` ; préférences UI via `settings_get/set` (clés `ui_theme`, `ui_animations_enabled`, `ui_notifications_enabled`, `ui_current_project_id`, `ui_current_episode_id`) ; DebugPanel visible seulement en `debug_assertions` (Ctrl/⌘+D) avec redaction des champs sensibles ; pas d'import/upload web finalisé avant DX-8 (les actions natives desktop DX-7 passent par le bridge `DesktopOps`).
 - Portage strict : ne pas réintroduire Tauri, Astro, React ni dépendances JS dans l'application (le prototype est une référence, pas du code à copier tel quel).
 - Front → backend via server functions `packages/api` ; toute logique serveur (SQLite, fichiers, ffmpeg, clés) reste dans `api`, les APIs natives (dialogues `rfd`, notifications, updates, single-instance) dans `desktop`.
 - Dioxus 0.7 : pas de `cx`, `Scope`, `use_state` ; utiliser signaux/hooks/`use_server_future` (premier rendu hydration-identique). Assets via `asset!("/assets/...")` relatif au crate.
@@ -48,15 +48,17 @@ cargo check --workspace
 cargo test --workspace
 dx build --web --package web
 dx serve --web --package web --port 8123
+node scripts/fetch-ffmpeg.mjs
 dx build --desktop --package desktop
+dx bundle --desktop --package desktop
 ```
 
 - Logos/icônes repris du projet Tauri : `app-icon.png` (1024), `packages/web/assets/{logo.png,favicon.png,favicon.ico}`, `packages/ui/assets/logo.png`, `packages/desktop/assets/{icon.png,icon.ico}` et `packages/desktop/assets/icons/` (PNG/ICO/ICNS, y compris variantes Windows).
 - `dx` installé : 0.7.12 ; `dioxus` épinglé à 0.7.10 (dernière version publiée sur crates.io). `dx` affiche un avertissement d'incompatibilité mais le build web fonctionne — ne pas passer à `0.7.12` (inexistante sur crates.io) ni à `0.8.0-alpha`.
-- `cargo check --workspace` et `dx build --web --package web` vérifiés OK ; `dx serve --web --package web --port 8123` sert HTTP 200 et enregistre `POST /api/echo`.
+- `cargo check --workspace`, `cargo test --workspace` (96 passés + 10 ignorés), `cargo test -p desktop --features desktop` (2 tests natifs), `dx build --web --package web`, `dx build --desktop --package desktop` et `dx bundle --desktop --package desktop --package-types deb` (sidecars inclus) vérifiés OK ; `dx serve --web --package web --port 8123` sert HTTP 200 et enregistre `POST /api/echo`.
 - Le port 8080 est occupé par un proxy sur cette machine : lancer le web sur `--port 8123` (ou autre) et tester avec `curl --noproxy '*'`.
-- Build desktop Linux bloqué si dépendances système absentes : `pkg-config`, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`.
-- Le script de téléchargement des sidecars ffmpeg n'est pas encore porté ; ffmpeg/ffprobe restent requis pour le rendu. Kokoro est embarqué dans le binaire (ONNX Runtime) : aucun binaire TTS externe ; le modèle/les voix (~354 Mo) se téléchargent au premier usage.
+- Build desktop Linux : dépendances système installées (`pkg-config`, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libssl-dev`, `libxdo-dev`) ; `dx build --desktop --package desktop` construit aussi le serveur (`api/server`) dans un profil séparé.
+- Sidecars ffmpeg/ffprobe : `node scripts/fetch-ffmpeg.mjs` télécharge les binaires dans `packages/desktop/binaries/` (gitignoré) ; `Dioxus.toml` les déclare en `external_bin` et le bundle desktop les copie à côté de l'exécutable. ffmpeg/ffprobe restent requis pour le rendu. Kokoro est embarqué dans le binaire (ONNX Runtime) : aucun binaire TTS externe ; le modèle/les voix (~354 Mo) se téléchargent au premier usage avec progression réelle en octets (`local_tts_download_status`, annulation `local_tts_cancel_download`).
 - Aucun CI, tests métier ni workflow release dans ce dépôt pour l'instant ; ne pas se fier aux nombres de tests décrits dans la doc (ils viennent du projet Tauri).
 
 ## Kaneo (suivi projet)

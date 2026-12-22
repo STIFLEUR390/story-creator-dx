@@ -34,7 +34,7 @@
 - Sans réseau, le TTS local et le rendu fonctionnent si la voix est déjà téléchargée ; le découpage LLM et la génération d'images nécessitent un fournisseur accessible.
 
 ### Voix locale Kokoro
-- Kokoro est intégré directement (aucun binaire ni sidecar `piper` à installer). Au premier appel, l'application télécharge ~310 Mo de modèle Kokoro-82M et ~27 Mo de voix dans `models/kokoro/` (SHA-256 vérifié) ; une connexion est donc requise la première fois. Ensuite la synthèse fonctionne hors ligne.
+- Kokoro est intégré directement (aucun binaire ni sidecar `piper` à installer). Au premier appel, l'application télécharge ~310 Mo de modèle Kokoro-82M et ~27 Mo de voix dans `models/kokoro/` (SHA-256 vérifié) ; une connexion est donc requise la première fois. Ensuite la synthèse fonctionne hors ligne. Le téléchargement affiche sa progression réelle (octets/total, fichier courant), peut être annulé et reprend ensuite depuis le fichier `.part`.
 - La voix française fournie est `ff_siwis` (CC-BY 4.0, SIWIS). Les voix cloud OpenAI-compatibles restent configurables en secours.
 - Le lexique de prononciation par projet est porté : réécritures orthographiques et règles `ipa` converties en phonèmes Kokoro injectés pour la synthèse locale uniquement (texte original conservé pour les sous-titres).
 

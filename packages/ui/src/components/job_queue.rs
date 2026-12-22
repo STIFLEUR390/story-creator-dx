@@ -1,3 +1,6 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
+
 use dioxus::prelude::*;
 
 use api::models::{Job, JobStatus};
@@ -8,6 +11,14 @@ use crate::state::{notify, AppUi, ToastKind};
 #[cfg(not(feature = "server"))]
 use crate::utils::sleep_ms;
 
+fn first_terminal_notification(job_id: &str) -> bool {
+    static NOTIFIED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    let set = NOTIFIED.get_or_init(|| Mutex::new(HashSet::new()));
+    set.lock()
+        .map(|mut set| set.insert(job_id.to_string()))
+        .unwrap_or(true)
+}
+
 #[component]
 pub fn JobQueue(
     #[props(default)] project_id: Option<String>,
@@ -15,6 +26,8 @@ pub fn JobQueue(
 ) -> Element {
     let ui = use_context::<AppUi>();
     let mut tick = use_signal(|| 0u64);
+    let mut seen_statuses = use_signal(HashMap::<String, JobStatus>::new);
+    let mut seen_initialized = use_signal(|| false);
 
     let jobs = use_resource(move || {
         let _ = tick();
@@ -35,6 +48,51 @@ pub fn JobQueue(
         #[cfg(feature = "server")]
         {
             let _ = &mut tick;
+        }
+    });
+
+    use_effect(move || {
+        let snapshot = jobs.read().clone();
+        let Some(Ok(list)) = snapshot else {
+            return;
+        };
+        let initialized = *seen_initialized.peek();
+        let previous = seen_statuses.peek().clone();
+        let notifications_enabled = ui.notifications_enabled();
+        let mut next = previous.clone();
+        for job in &list {
+            let prior = previous.get(&job.id).copied();
+            next.insert(job.id.clone(), job.status);
+            if initialized
+                && notifications_enabled
+                && prior != Some(job.status)
+                && matches!(job.status, JobStatus::Done | JobStatus::Error)
+            {
+                let (title, body) = if job.status == JobStatus::Done {
+                    (
+                        "Rendu terminé",
+                        format!("Le job « {} » est terminé.", job.kind),
+                    )
+                } else {
+                    (
+                        "Échec du rendu",
+                        job.error
+                            .clone()
+                            .unwrap_or_else(|| format!("Le job « {} » a échoué.", job.kind)),
+                    )
+                };
+                if first_terminal_notification(&job.id) {
+                    spawn(async move {
+                        let _ = crate::utils::send_notification(title, &body).await;
+                    });
+                }
+            }
+        }
+        if next != previous {
+            seen_statuses.set(next);
+        }
+        if !initialized {
+            seen_initialized.set(true);
         }
     });
 

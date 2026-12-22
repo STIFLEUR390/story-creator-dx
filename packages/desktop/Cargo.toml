@@ -6,8 +6,43 @@ edition = "2021"
 [dependencies]
 dioxus = { workspace = true, features = ["router", "fullstack"] }
 ui = { workspace = true }
+api = { workspace = true, optional = true }
+rfd = { version = "0.17", optional = true }
+notify-rust = { version = "4", optional = true }
+open = { version = "5", optional = true }
+tokio = { version = "1", features = ["time"] }
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+single-instance = { version = "0.3", optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"], optional = true }
+minisign-verify = { version = "0.3", optional = true }
+base64 = { version = "0.22", optional = true }
 
 [features]
 default = []
-desktop = ["dioxus/desktop"]
-server = ["dioxus/server", "ui/server"]
+# The desktop client embeds the backend (api/server) so server functions run
+# in-process in the native app without a local HTTP server.
+desktop = [
+    "dioxus/desktop",
+    "dep:api",
+    "api/server",
+    "dep:single-instance",
+    "dep:open",
+    "dep:rfd",
+    "dep:notify-rust",
+    "dep:reqwest",
+    "dep:minisign-verify",
+    "dep:base64",
+]
+server = [
+    "dioxus/server",
+    "ui/server",
+    "dep:api",
+    "api/server",
+    "dep:rfd",
+    "dep:notify-rust",
+    "dep:open",
+    "dep:reqwest",
+    "dep:minisign-verify",
+    "dep:base64",
+]

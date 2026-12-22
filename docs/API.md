@@ -1,6 +1,6 @@
 # Contrat API — Story Creator DX (server functions Dioxus)
 
-Le front (`packages/ui`) n'appelle jamais les server functions directement : il passe par `packages/ui/src/api_client/` (un module typé par domaine : `projects`, `script`, `providers`, `styles`, `media`, `jobs`, `local_tts`, `pronunciation`, `render`, `settings`). Les appels sont des fonctions Rust `async` exposées par `packages/api` via `#[post("/api/...")]` / `#[get]` / `#[server]` (Dioxus 0.7 fullstack). Côté serveur, Dioxus génère les routes HTTP Axum correspondantes ; côté client wasm/desktop, l'appel est sérialisé en HTTP vers le même endpoint.
+Le front (`packages/ui`) n'appelle jamais les server functions directement : il passe par `packages/ui/src/api_client/` (un module typé par domaine : `projects`, `script`, `providers`, `styles`, `media`, `jobs`, `local_tts`, `pronunciation`, `render`, `settings`, `desktop`). Les appels sont des fonctions Rust `async` exposées par `packages/api` via `#[post("/api/...")]` / `#[get]` / `#[server]` (Dioxus 0.7 fullstack). Côté serveur web, Dioxus génère les routes HTTP Axum correspondantes et le client wasm sérialise l'appel en HTTP ; côté desktop (fonctionnalité `desktop`), `api/server` est compilé dans le binaire et les appels s'exécutent directement en processus (sans serveur HTTP local).
 
 - Arguments et retours en `camelCase` (`serde(rename_all = "camelCase")`).
 - Aucune commande Tauri (`invoke`) ni événement natif : la progression des jobs et des téléchargements est lue par polling réactif (`use_resource`) via les server functions de lecture, ou poussée par un endpoint SSE Axum optionnel (`/api/jobs/events`, `/api/local-tts/events`).
@@ -35,7 +35,7 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 | --- | --- | --- |
 | projets / stockage | `projects_*`, `project_*` | porté |
 | jobs | `jobs_*`, `job_*` | porté |
-| réglages / binaires / dialogues | `settings_*`, `dialog_*`, `open_external_url` | `settings_*` porté ; dialogues/desktop en DX-7 |
+| réglages / binaires / dialogues / desktop | `settings_*`, `dialog_*`, `open_external_url`, `notification_*`, `update_*` | porté (dialogues/notifications/mises à jour desktop via bridge `DesktopOps`, `DESKTOP_ONLY` en web) |
 | fournisseurs | `providers_*`, `provider_*` | porté |
 | styles / prompts | `style_preset_*`, `location_*`, `prompt_build_image` | porté |
 | médias (images, TTS, voix) | `media_*`, `voice_profile_*`, `tts_list_voices` | porté |
@@ -47,7 +47,7 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 | publication automatique | `social_accounts_*`, `publication_publish`, `publications_*` | à porter |
 | TTS local Kokoro / lexique | synthèse via `local-kokoro` (`media_synthesize_speech`), `local_tts_*` / `pronunciation_*` | porté |
 | authentification | `auth_*` | à porter |
-| système desktop | `notification_*`, `update_*` | à porter (desktop) |
+| système desktop | `notification_*`, `update_*` | porté (desktop natif, `DESKTOP_ONLY` en web) |
 
 ## Types principaux
 
@@ -172,6 +172,7 @@ Suivi côté UI : polling des server functions précédentes (intervalle 1 s tan
 | `settings_set_binary_path` | `tool: "ffmpeg" \| "ffprobe", path: Option<String>` | `BinariesDiagnostic` | Vide/`null` efface ; chemin exécutable validé. |
 | `dialog_pick_file` | `purpose` | `Option<String>` | Desktop uniquement (`rfd`) : text/image/audio/media/archive/executable. |
 | `dialog_pick_text_file` | — | `Option<TextFileSelection>` | Desktop : lecture texte UTF-8 bornée à 1,5 Mo. |
+| `dialog_pick_lexicon_file` | — | `Option<TextFileSelection>` | Desktop : JSON UTF-8 borné à 500 Ko. |
 | `dialog_save_file` | `purpose, defaultName?` | `Option<String>` | Desktop : dialogue d'enregistrement. |
 | `open_external_url` | `url` | `()` | Liens `http(s)`/`mailto`/`tel` uniquement, identifiants refusés. |
 | `notification_permission` | — | `"granted" \| "denied" \| "prompt"` | Desktop : état de permission notifications. |
@@ -290,7 +291,8 @@ Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>
 | Server function | Arguments | Retour |
 | --- | --- | --- |
 | `local_tts_list_voices` | — | `Vec<LocalTtsVoice>` (nom, langue, taille, licence, URL, SHA-256, `downloaded`) |
-| `local_tts_download_voice` | `voiceId` | `LocalTtsVoice` (téléchargement `.part` reprenable + SHA-256 ; annulation via `local_tts_cancel_download` ; flux de progression SSE à brancher en DX-8) |
+| `local_tts_download_voice` | `voiceId` | `LocalTtsVoice` (téléchargement `.part` reprenable + SHA-256 ; progression réelle via `local_tts_download_status` ; annulation coopérative via `local_tts_cancel_download`) |
+| `local_tts_download_status` | `voiceId` | `Option<LocalVoiceDownloadEvent>` (`voiceId`, `fileName`, `downloadedBytes`, `totalBytes`, `status: downloading\|done\|error\|cancelled`, `error?`) — partagé avec le téléchargement automatique de `ensure_models` |
 | `local_tts_cancel_download` | `voiceId` | `bool` |
 | `local_tts_delete_voice` | `voiceId` | `Vec<LocalTtsVoice>` |
 | `pronunciation_rules_list` | `projectId` | `Vec<PronunciationRule>` |

@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use api::error::ApiResult;
 
+mod desktop;
 mod jobs;
 mod local_tts;
 mod media;
@@ -18,6 +19,7 @@ mod script;
 mod settings;
 mod styles;
 
+pub use desktop::*;
 pub use jobs::*;
 pub use local_tts::*;
 pub use media::*;

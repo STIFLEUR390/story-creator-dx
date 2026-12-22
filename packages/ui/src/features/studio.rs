@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use dioxus::prelude::*;
 
 use api::models::{
-    Character, CreateCharacterInput, CreateLocationInput, EpisodeImageRequest, Location,
-    MediaAsset, Project, ProjectBible, PronunciationPreview, PronunciationRuleInput,
+    Character, CreateCharacterInput, CreateLocationInput, EpisodeImageRequest, ImportMediaInput,
+    Location, MediaAsset, Project, ProjectBible, PronunciationPreview, PronunciationRuleInput,
     RegenerateShotImageInput, RenderInput, RenderPreview, RenderQaReport, ScriptEpisode,
     SoundtrackSettings, TtsSynthesizeInput, UpdateCharacterInput, UpdateLocationInput,
     UpdateProjectBibleInput, UpdateSoundtrackInput, VoiceGenerateInput,
@@ -19,7 +19,7 @@ use crate::features::common::{
     build_preview_plans, load_image_urls, resolve_episode_id, run_production,
 };
 use crate::state::{notify, set_current_episode, AppUi, ToastKind};
-use crate::utils::{download_text, format_date, format_duration, pick_text_file};
+use crate::utils::{download_text, format_date, format_duration};
 use crate::Route;
 
 #[component]
@@ -611,6 +611,7 @@ fn LocationList(project_id: String, locations: Vec<Location>, refresh: Signal<u3
 fn LibraryPanel(project_id: String, refresh: Signal<u32>) -> Element {
     let ui = use_context::<AppUi>();
     let refresh = refresh;
+    let pid_for_import = project_id.clone();
     let mut to_delete = use_signal(|| None::<MediaAsset>);
     let media = use_resource(move || {
         let _ = refresh();
@@ -694,6 +695,38 @@ fn LibraryPanel(project_id: String, refresh: Signal<u32>) -> Element {
                 Chip { {match media.read().as_ref() { Some(Ok(list)) => format!("{} média(s)", list.len()), _ => "…".to_string() }} }
             }
             {content}
+            div { class: "mt-3",
+                Button {
+                    small: true,
+                    icon: Some("upload".to_string()),
+                    onclick: move |_| {
+                        let pid = pid_for_import.clone();
+                        let mut refresh = refresh;
+                        spawn(async move {
+                            match api_client::dialog_pick_file("image".to_string()).await {
+                                Ok(Some(path)) => {
+                                    let input = ImportMediaInput {
+                                        project_id: pid,
+                                        source_path: path,
+                                        kind: Some("image".to_string()),
+                                        episode_id: None,
+                                    };
+                                    match api_client::media_import_file(input).await {
+                                        Ok(asset) => {
+                                            notify(ui, ToastKind::Success, format!("Image importée : {}", asset.relative_path));
+                                            refresh.set(refresh() + 1);
+                                        }
+                                        Err(error) => notify(ui, ToastKind::Error, error.message),
+                                    }
+                                }
+                                Ok(None) => {}
+                                Err(error) => notify(ui, ToastKind::Error, error.message),
+                            }
+                        });
+                    },
+                    "Importer une image"
+                }
+            }
         }
         ConfirmDialog {
             open: delete_target.is_some(),
@@ -1381,14 +1414,18 @@ fn LexiconTab(project_id: String, refresh: Signal<u32>) -> Element {
                         let pid = pid_import.clone();
                         let mut refresh = refresh;
                         spawn(async move {
-                            if let Some(text) = pick_text_file().await {
-                                match api_client::pronunciation_lexicon_import(pid, text).await {
-                                    Ok(_) => {
-                                        notify(ui, ToastKind::Success, "Lexique importé");
-                                        refresh.set(refresh() + 1);
+                            match crate::utils::pick_lexicon_file().await {
+                                Ok(Some(text)) => {
+                                    match api_client::pronunciation_lexicon_import(pid, text).await {
+                                        Ok(_) => {
+                                            notify(ui, ToastKind::Success, "Lexique importé");
+                                            refresh.set(refresh() + 1);
+                                        }
+                                        Err(error) => notify(ui, ToastKind::Error, error.message),
                                     }
-                                    Err(error) => notify(ui, ToastKind::Error, error.message),
                                 }
+                                Ok(None) => {}
+                                Err(message) => notify(ui, ToastKind::Error, message),
                             }
                         });
                     },
@@ -1557,6 +1594,7 @@ fn AudioTab(project_id: String, episode_id: Option<String>, refresh: Signal<u32>
     let ep_fade_out = ep.clone();
     let ep_preview = ep.clone();
     let ep_mix = ep.clone();
+    let ep_import = ep.clone();
     let mode_for_select = settings.mode.clone();
     let asset_for_select = settings.asset_id.clone().unwrap_or_default();
 
@@ -1727,10 +1765,34 @@ fn AudioTab(project_id: String, episode_id: Option<String>, refresh: Signal<u32>
             if let Some(message) = note() {
                 p { class: "hint break-anywhere", "{message}" }
             }
+            Button {
+                small: true,
+                icon: Some("upload".to_string()),
+                onclick: move |_| {
+                    let episode = ep_import.clone();
+                    let mut refresh = refresh;
+                    spawn(async move {
+                        match api_client::dialog_pick_file("audio".to_string()).await {
+                            Ok(Some(path)) => {
+                                match api_client::soundtrack_import_music(episode, path, Some(true)).await {
+                                    Ok(_) => {
+                                        notify(ui, ToastKind::Success, "Musique importée dans la bande son");
+                                        refresh.set(refresh() + 1);
+                                    }
+                                    Err(error) => notify(ui, ToastKind::Error, error.message),
+                                }
+                            }
+                            Ok(None) => {}
+                            Err(error) => notify(ui, ToastKind::Error, error.message),
+                        }
+                    });
+                },
+                "Importer une musique"
+            }
             if let Some(url) = preview_url() {
                 audio { controls: true, src: "{url}", style: "width: 100%;" }
             }
-            p { class: "hint", "Import de musique : disponible via la bibliothèque média (upload web en DX-8)." }
+            p { class: "hint", "Upload navigateur disponible en DX-8 ; le dialogue natif desktop est actif." }
         }
     }
 }

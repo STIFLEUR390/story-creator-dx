@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use api::error::ApiResult;
-use api::models::LocalTtsVoice;
+use api::models::{LocalTtsVoice, LocalVoiceDownloadEvent};
 
 use super::tracked;
 
@@ -20,6 +20,18 @@ pub async fn local_tts_download_voice(voice_id: String) -> ApiResult<LocalTtsVoi
         "local_tts_download_voice",
         args,
         ::api::local_tts_download_voice(voice_id),
+    )
+    .await
+}
+
+pub async fn local_tts_download_status(
+    voice_id: String,
+) -> ApiResult<Option<LocalVoiceDownloadEvent>> {
+    let args = json!({ "voiceId": &voice_id });
+    tracked(
+        "local_tts_download_status",
+        args,
+        ::api::local_tts_download_status(voice_id),
     )
     .await
 }
