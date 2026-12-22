@@ -1,10 +1,10 @@
 # Cahier des charges fonctionnel — Story Creator
 
-Statut : portage Dioxus 0.7.1 du cahier des charges validé pour la Phase 0 (MVP local-first, usage personnel, français prioritaire).
+Statut : portage Dioxus 0.7.10 du cahier des charges validé pour la Phase 0 (MVP local-first, usage personnel, français prioritaire).
 
 ## 1. Vision et périmètre
 
-Story Creator DX est une application multi-plateformes Rust (Dioxus 0.7.1 fullstack : desktop et web, mobile en réserve) qui transforme un récit ou un conte en une série d'épisodes vidéo courts au format vertical 9:16, prêts à publier sur TikTok, YouTube Shorts, Instagram Reels et Facebook Reels.
+Story Creator DX est une application multi-plateformes Rust (Dioxus 0.7.10 fullstack : desktop et web, mobile en réserve) qui transforme un récit ou un conte en une série d'épisodes vidéo courts au format vertical 9:16, prêts à publier sur TikTok, YouTube Shorts, Instagram Reels et Facebook Reels.
 
 - **Local-first** : les projets, médias et l'état de l'application vivent sur la machine de l'utilisateur. Aucun compte, aucun cloud, aucune télémétrie obligatoire.
 - **Autonome** : en desktop, l'application embarque ffmpeg/ffprobe et le moteur Kokoro intégré (sans sidecar) ; l'utilisateur ne doit pas installer de dépendances système pour produire une vidéo. En version web, ces binaires sont fournis par le serveur.

@@ -2,7 +2,7 @@
 
 > Guide complet, illustré et pas à pas (installation, configuration, exemple « Le Corbeau et le Renard », limites, dépannage) : [guide/README.md](guide/README.md).
 
-> **Note de portage** : ce guide décrit l'application portée vers Dioxus 0.7.1. Les captures d'écran proviennent de l'application Tauri d'origine (`story-creator`) et seront remplacées au fur et à mesure du portage ; les libellés et parcours fonctionnels sont conservés.
+> **Note de portage** : ce guide décrit l'application portée vers Dioxus 0.7.10. Les captures d'écran proviennent de l'application Tauri d'origine (`story-creator`) et seront remplacées au fur et à mesure du portage ; les libellés et parcours fonctionnels sont conservés.
 
 Story Creator DX transforme un conte ou un récit en épisodes vidéo verticaux 9:16 sous-titrés, prêts pour TikTok, YouTube Shorts, Instagram Reels et Facebook Reels. L'application est locale-first : projets, médias et rendus restent sur votre machine ; seuls les appels aux fournisseurs IA configurés sortent du réseau local.
 

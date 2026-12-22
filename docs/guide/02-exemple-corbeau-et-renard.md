@@ -1,6 +1,6 @@
 # 2. Exemple complet : « Le Corbeau et le Renard »
 
-Cet exemple reprend la fable de Jean de La Fontaine, exécutée de bout en bout dans l'application desktop d'origine **v0.2.0** : import du texte, assistant, voix locale Kokoro, storyboard, images, sous-titres, rendu et QA. Les parcours sont conservés à l'identique dans le portage Dioxus 0.7.1 ; les captures d'écran proviennent encore de ce projet Tauri réel et seront actualisées après le portage de l'UI.
+Cet exemple reprend la fable de Jean de La Fontaine, exécutée de bout en bout dans l'application desktop d'origine **v0.2.0** : import du texte, assistant, voix locale Kokoro, storyboard, images, sous-titres, rendu et QA. Les parcours sont conservés à l'identique dans le portage Dioxus 0.7.10 ; les captures d'écran proviennent encore de ce projet Tauri réel et seront actualisées après le portage de l'UI.
 
 ## 2.1 Texte utilisé
 

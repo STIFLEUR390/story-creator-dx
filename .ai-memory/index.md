@@ -2,7 +2,7 @@
 
 ## Résumé
 
-Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application local-first de création d'épisodes vidéo 9:16 : IA texte/image/voix, Kokoro local, ffmpeg, exports TikTok/Shorts/Reels).
+Portage Dioxus 0.7.10 du projet Tauri `STIFLEUR390/story-creator` (application local-first de création d'épisodes vidéo 9:16 : IA texte/image/voix, Kokoro local, ffmpeg, exports TikTok/Shorts/Reels).
 
 ## Structure
 
@@ -11,7 +11,7 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 - `packages/web` : entrée wasm + serveur Axum.
 - `packages/desktop` : entrée desktop Dioxus (WebView + serveur local, intégrations natives).
 - `packages/mobile` : entrée mobile réservée.
-- `docs/` : documentation adaptée (`ARCHITECTURE.md`, `API.md`, `ROADMAP.md`, `TTS_FR_PRONUNCIATION_AGENT.md` pour l'agent LLM phonétique à venir, guides, licences, sécurité).
+- `docs/` : documentation adaptée (`ARCHITECTURE.md`, `API.md`, `ROADMAP.md`, `TTS_FR_PRONUNCIATION_AGENT.md` (agent LLM phonétique porté dans `phonetic.rs`), guides, licences, sécurité, `E2E_DESKTOP.md`).
 - `prototype/` : prototype React/Vite de référence (sans dépendances) servant de guide visuel/fonctionnel pour le portage Dioxus.
 
 ## Règles

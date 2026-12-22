@@ -2,9 +2,9 @@
 
 Application **local-first** pour transformer un conte ou un récit en épisodes vidéo courts au format vertical **9:16**, prêts pour TikTok, YouTube Shorts, Instagram Reels et Facebook Reels.
 
-**Stack cible** : Dioxus 0.7.1 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Kokoro-82M (TTS local hors ligne intégré).
+**Stack cible** : Dioxus 0.7.10 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Kokoro-82M (TTS local hors ligne intégré).
 
-> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le backend (`packages/api`, DX-1→DX-5), l'UI Dioxus partagée (`packages/ui`, DX-6 : `/`, `/wizard`, `/studio`, `/settings`, composants, `api_client`, DebugPanel dev) et le desktop natif (`packages/desktop`, DX-7 : fenêtre, dialogues `rfd`, instance unique, notifications, mises à jour signées, sidecars ffmpeg/ffprobe) sont portés. Restent à porter : le durcissement web/Dokploy (DX-8), la CI/release (DX-9), la validation E2E (DX-10), l'authentification par défaut (DX-11), les défauts éditables (DX-12), le découpage multi-parties fiable (DX-13), les métadonnées de publication manuelle (DX-14) et la publication automatique (DX-15).
+> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le backend (`packages/api`, DX-1→DX-5), l'UI Dioxus partagée (`packages/ui`, DX-6 : `/`, `/wizard`, `/studio`, `/settings`, composants, `api_client`, DebugPanel dev) et le desktop natif (`packages/desktop`, DX-7 : fenêtre, dialogues `rfd`, instance unique, notifications, mises à jour signées, sidecars ffmpeg/ffprobe) et la cible web (`packages/web`, DX-8 : serveur Axum durci, transferts navigateur, conteneur Docker, déploiement Dokploy) sont portés. La CI/release/docs (DX-9) est en place. Restent à porter : la validation E2E (DX-10), l'authentification par défaut (DX-11), les défauts éditables (DX-12), le découpage multi-parties fiable (DX-13), les métadonnées de publication manuelle (DX-14) et la publication automatique (DX-15).
 
 Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans le dossier de données applicatif). Aucune installation système de ffmpeg n’est nécessaire pour produire une vidéo dès que les sidecars sont embarqués.
 
@@ -27,7 +27,7 @@ Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans
 
 ```
 story-creator-dx/
-├─ Cargo.toml                 # workspace Dioxus 0.7.1
+├─ Cargo.toml                 # workspace Dioxus 0.7.10
 ├─ packages/
 │  ├─ ui/                     # composants, routes et hooks partagés (client)
 │  ├─ api/                    # server functions Dioxus + logique serveur (SQLite, jobs, ffmpeg, IA)
@@ -45,7 +45,7 @@ story-creator-dx/
 ## Prérequis
 
 - Rust stable (édition 2024 recommandée, édition 2021 acceptée par le workspace).
-- [Dioxus CLI `dx`](https://dioxuslabs.com/learn/0.7/) ≥ 0.7 (`cargo binstall dioxus-cli` ou `cargo install dioxus-cli`) — le projet cible `dioxus = "0.7.1"`.
+- [Dioxus CLI `dx`](https://dioxuslabs.com/learn/0.7/) ≥ 0.7 (`cargo binstall dioxus-cli` ou `cargo install dioxus-cli`) — le projet cible `dioxus = "0.7.10"`.
 - Cible wasm pour le web : `rustup target add wasm32-unknown-unknown`.
 - Dépendances système pour le desktop Linux (WebKitGTK) :
 
@@ -91,6 +91,14 @@ docker run -p 8080:8080 -v story-creator-data:/data story-creator-web
 - Sécurité : CSP stricte, en-têtes `nosniff`/`DENY`/`Referrer-Policy`/HSTS/Permissions-Policy, rejet des POST d'origine croisée et plafond de corps de requête. L'authentification web et les sessions arrivent avec DX-11 : n'exposez pas l'instance publiquement sans protection supplémentaire (basic auth du reverse proxy, réseau privé).
 - Dokploy : créer une application (Dockerfile à la racine, contexte `.`), un domaine HTTPS, monter un volume sur `/data`, puis déployer. Instance de référence : **https://story-creator.applix.fr** (application `story-creator-dx`, volume `story-creator-data`).
 - ⚠️ L'authentification web n'est pas encore en place (DX-11) : ne pas exposer publiquement sans protection au niveau du reverse proxy.
+
+### Release desktop
+
+Incrémenter la version dans `packages/desktop/Cargo.toml` (lue par l'updater), puis pousser un tag `vX.Y.Z` :
+
+- `.github/workflows/release-desktop.yml` construit `deb` + `rpm` avec les sidecars ffmpeg/ffprobe, signe le binaire de mise à jour et génère `latest.json` (si le secret `MINISIGN_SECRET_KEY` est configuré, avec `MINISIGN_PUBLIC_KEY` optionnelle pour la vérification), puis publie la release GitHub.
+- La clé de signature se génère hors dépôt : `minisign -G -W -p minisign.pub -s minisign.key` (clé sans mot de passe pour la CI, à stocker uniquement dans les secrets GitHub). La clé privée ne doit **jamais** être commitée ; l'application embarquée reçoit la clé publique via `STORY_CREATOR_UPDATE_PUBLIC_KEY`.
+- L'auto-mise à jour s'applique aux installations portables/AppImage (`$APPIMAGE`) ; pour `.deb`/`.rpm`, préférer la mise à jour par le gestionnaire de paquets.
 
 ## Découpage en parties multiples
 

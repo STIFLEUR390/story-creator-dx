@@ -29,3 +29,22 @@ dx serve --desktop --package desktop
 - [ ] Un épisode complet rendu depuis l'interface desktop Dioxus, sans intervention CLI ; log/URL du MP4 attaché à la tâche Kaneo STO-34 / DX-10.
 - [ ] QA de l'app : erreurs bloquantes = 0.
 - [ ] Checklist E2E du dépôt Tauri (`A_FAIRE.md`) reprise et README aligné.
+
+## Smoke tests ignorés (10)
+
+`cargo test --workspace` laisse 10 tests `#[ignore]` qui appellent de vrais services ou modèles. Les exécuter avec `cargo test --workspace -- --ignored` (ou `cargo test -p api <nom> -- --ignored`) après avoir fourni les prérequis :
+
+| Test | Prérequis |
+| --- | --- |
+| `images::tests::real_freellmapi_image_smoke_test` | `STORY_CREATOR_API_KEY_FREELLMAPI` |
+| `images::tests::real_openrouter_image_smoke_test` | `STORY_CREATOR_API_KEY_OPENROUTER` |
+| `phonetic::tests::real_freellmapi_rewrites_french_for_tts` | `STORY_CREATOR_API_KEY_FREELLMAPI` |
+| `providers::tests::real_freellmapi_smoke_test` | `STORY_CREATOR_API_KEY_FREELLMAPI` |
+| `providers::tests::real_openrouter_smoke_test` | `STORY_CREATOR_API_KEY_OPENROUTER` |
+| `script::tests::real_freellmapi_script_split_smoke_test` | `STORY_CREATOR_API_KEY_FREELLMAPI` |
+| `tts::tests::real_freellmapi_tts_smoke_test` | `STORY_CREATOR_API_KEY_FREELLMAPI` + `ffprobe` |
+| `tts::tests::real_openrouter_tts_smoke_test` | `STORY_CREATOR_API_KEY_OPENROUTER` + `ffprobe` |
+| `tts::tests::real_kokoro_phoneme_injection_uses_explicit_phonemes` | `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH` |
+| `tts::tests::real_kokoro_synthesis_writes_wav_and_cache` | `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH` |
+
+Les parcours réels correspondants sont validés en DX-10 avec de vraies clés.

@@ -1,8 +1,8 @@
 # Architecture — Story Creator DX
 
-Portage Dioxus 0.7.1 du projet Tauri `story-creator` : application **local-first** multi-plateformes (desktop + web, mobile en réserve), UI et backend en Rust. Base SQLite locale, médias en fichiers, aucune dépendance cloud pour fonctionner (hors appels explicites aux fournisseurs IA configurés par l'utilisateur).
+Portage Dioxus 0.7.10 du projet Tauri `story-creator` : application **local-first** multi-plateformes (desktop + web, mobile en réserve), UI et backend en Rust. Base SQLite locale, médias en fichiers, aucune dépendance cloud pour fonctionner (hors appels explicites aux fournisseurs IA configurés par l'utilisateur).
 
-> **État du portage** : le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `web`, `desktop`, `mobile`, `api`). Le backend (`packages/api`, DX-1→DX-5), l'UI Dioxus (`packages/ui`, DX-6 : routes, composants, `api_client`, DebugPanel) et le desktop natif (`packages/desktop`, DX-7 : backend embarqué, dialogues, notifications, instance unique, mises à jour signées, sidecars) sont portés ; le durcissement web reste à porter. Voir [ROADMAP.md](ROADMAP.md).
+> **État du portage** : le scaffold Dioxus 0.7.10 est en place (`packages/ui`, `web`, `desktop`, `mobile`, `api`). Le backend (`packages/api`, DX-1→DX-5), l'UI Dioxus (`packages/ui`, DX-6 : routes, composants, `api_client`, DebugPanel), le desktop natif (`packages/desktop`, DX-7 : backend embarqué, dialogues, notifications, instance unique, mises à jour signées, sidecars) et la cible web (`packages/web`, DX-8 : Axum durci, transferts navigateur, conteneur, déploiement Dokploy) sont portés ; voir [ROADMAP.md](ROADMAP.md).
 
 ## 1. Découpage en crates
 
@@ -14,7 +14,7 @@ resolver = "2"
 members = ["packages/ui", "packages/web", "packages/desktop", "packages/mobile", "packages/api"]
 
 [workspace.dependencies]
-dioxus = { version = "0.7.1" }
+dioxus = { version = "0.7.10" }
 ui = { path = "packages/ui" }
 api = { path = "packages/api" }
 ```
@@ -86,7 +86,7 @@ Les routes (`Route` enum `Routable`) sont définies dans chaque point d'entrée 
 
 ### Dépendances Rust principales
 
-`dioxus` 0.7.1 (`fullstack`, `router` ; features `web`/`desktop`/`mobile` par crate), `axum` (serveur fullstack), `rusqlite` (SQLite bundlé), `serde`/`serde_json`, `zip`, `uuid`, `chrono`, `genai` (texte/JSON structuré), `keyring` (clés OS), `reqwest` (images/TTS), `sha2`/`base64`, `tokio`/`futures`, `tracing`/`log`, `directories` (dossier de données), `rfd` et `notify-rust` (desktop uniquement).
+`dioxus` 0.7.10 (`fullstack`, `router` ; features `web`/`desktop`/`mobile` par crate), `axum` (serveur fullstack), `rusqlite` (SQLite bundlé), `serde`/`serde_json`, `zip`, `uuid`, `chrono`, `genai` (texte/JSON structuré), `keyring` (clés OS), `reqwest` (images/TTS), `sha2`/`base64`, `tokio`/`futures`, `tracing`/`log`, `directories` (dossier de données), `rfd` et `notify-rust` (desktop uniquement).
 
 ## 1 bis. Correspondance Tauri → Dioxus
 

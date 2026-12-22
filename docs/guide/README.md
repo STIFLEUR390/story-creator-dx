@@ -8,7 +8,7 @@ Ce guide est illustré par un exemple complet et réel : **« Le Corbeau et le R
 
 ## Sommaire
 
-1. [Installation et configuration](01-installation-et-configuration.md) — prérequis, installation AppImage/RPM, fournisseurs IA, voix locale Kokoro, réglages et sauvegardes.
+1. [Installation et configuration](01-installation-et-configuration.md) — prérequis, installation `.deb`/`.rpm`, fournisseurs IA, voix locale Kokoro, réglages et sauvegardes.
 2. [Exemple complet : Le Corbeau et le Renard](02-exemple-corbeau-et-renard.md) — parcours pas à pas avec captures d'écran : assistant, scénario, storyboard, images, voix, sous-titres, rendu et QA.
 3. [Lexique de prononciation](03-lexique-prononciation.md) — corriger la prononciation des noms propres, sigles et homographes sans modifier les sous-titres.
 4. [Éléments à prendre en compte et limites](04-limites-et-non-fonctionnalites.md) — ce que l'application fait, ce qu'elle ne fait pas, coûts, confidentialité et pièges à éviter.

@@ -2,8 +2,8 @@
 
 ## 1.1 Prérequis
 
-- Linux, Windows ou macOS (application desktop Dioxus 0.7.1) ou navigateur (version web servie par le serveur Axum du workspace).
-- Pour l'installation depuis les paquets : télécharger l'artefact desktop publié dans la page GitHub Releases du dépôt `story-creator-dx` (AppImage/.deb/.rpm, installeur Windows, dmg macOS) — à produire une fois le portage et le workflow release en place.
+- Linux, Windows ou macOS (application desktop Dioxus 0.7.10) ou navigateur (version web servie par le serveur Axum du workspace).
+- Pour l'installation depuis les paquets : télécharger l'artefact desktop publié dans la page GitHub Releases du dépôt `story-creator-dx` (`.deb` et `.rpm` Linux produits par le workflow release ; installeur Windows et dmg macOS à venir).
 - Pour le développement depuis les sources : Rust stable, Dioxus CLI `dx` ≥ 0.7, cible `wasm32-unknown-unknown` pour le web, et les dépendances système WebKitGTK pour le desktop Linux (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`).
 
 ```bash

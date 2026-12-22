@@ -1,6 +1,6 @@
 # Licences et composants tiers
 
-Date : 2026-12-21. Ce document est un inventaire technique, pas un avis juridique : vérifier les licences à jour auprès des sources avant toute distribution. Inventaire adapté au portage Dioxus 0.7.1 (le dépôt Tauri d'origine reste la référence pour les dépendances Astro/React/Tauri retirées au portage).
+Date : 2026-12-21. Ce document est un inventaire technique, pas un avis juridique : vérifier les licences à jour auprès des sources avant toute distribution. Inventaire adapté au portage Dioxus 0.7.10 (le dépôt Tauri d'origine reste la référence pour les dépendances Astro/React/Tauri retirées au portage).
 
 ## Licence de l'application
 

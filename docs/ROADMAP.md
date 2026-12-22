@@ -1,12 +1,12 @@
 # Roadmap — Story Creator DX (portage Dioxus)
 
-Application **multi-plateformes** Rust fullstack (Dioxus 0.7.1 : desktop + web, mobile en réserve) pour transformer un récit en épisodes vidéo courts adaptés à TikTok, YouTube Shorts, Instagram Reels et Facebook Reels. Portage du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator).
+Application **multi-plateformes** Rust fullstack (Dioxus 0.7.10 : desktop + web, mobile en réserve) pour transformer un récit en épisodes vidéo courts adaptés à TikTok, YouTube Shorts, Instagram Reels et Facebook Reels. Portage du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator).
 
 Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2auqw6` (workspace `GAiYlKA3Nr2yEh3Ea40IY0f0tvK4rjQ0`), numérotées STO-1 à STO-47. Les tâches de portage Dioxus reprennent les mêmes fonctionnalités avec le préfixe `DX-`.
 
 ## Décisions techniques de base (validées)
 
-- **Framework** : Dioxus 0.7.1 fullstack (`dioxus = "0.7.1"`, features `fullstack`, `router`, `web`/`desktop`/`mobile` par crate). UI en `rsx!` Rust partagée dans `packages/ui` ; backend en server functions dans `packages/api` ; entrées plateformes dans `packages/{web,desktop,mobile}`.
+- **Framework** : Dioxus 0.7.10 fullstack (`dioxus = "0.7.10"`, features `fullstack`, `router`, `web`/`desktop`/`mobile` par crate). UI en `rsx!` Rust partagée dans `packages/ui` ; backend en server functions dans `packages/api` ; entrées plateformes dans `packages/{web,desktop,mobile}`.
 - **Transport** : server functions Dioxus (`#[post("/api/...")]` / `#[get]` / `#[server]`) exposées sur Axum ; côté desktop, le backend (`api/server`) est compilé dans le binaire et les fonctions s'exécutent en processus (aucune dépendance à un serveur HTTP local, le serveur Axum reste construit par `dx` pour le SSR/dev) ; côté web, le même serveur Axum sert wasm + API. Suppression totale d'Astro/React/Tauri IPC.
 - **IA** : `genai` pour le texte (JSON structuré, profils OpenAI-like multiples), FreeLLMAPI prioritaire et OpenRouter en secours. Images et TTS via client HTTP `reqwest` dédié (OpenRouter `/api/v1/images` + adaptateur `/images/generations`, `/api/v1/audio/speech`).
 - **Voix off** : **TTS local Kokoro-82M hors ligne par défaut** (intégré via `kokoro-micro`/ONNX Runtime, voix `ff_siwis` CC-BY 4.0, modèle et voix téléchargés à la demande avec SHA-256, 0 clé API) ; TTS cloud compatible OpenAI en secours. Voir `docs/TTS_OFFLINE.md`.
@@ -18,7 +18,7 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 
 ## Étapes du portage Dioxus
 
-- **DX-0 — Scaffold workspace** : workspace Dioxus 0.7.1, crates `ui`/`api`/`web`/`desktop`/`mobile`, `dx serve` fonctionnel, documentation adaptée. **Terminé.**
+- **DX-0 — Scaffold workspace** : workspace Dioxus 0.7.10, crates `ui`/`api`/`web`/`desktop`/`mobile`, `dx serve` fonctionnel, documentation adaptée. **Terminé.**
 - **DX-1 — Fondations backend** : `packages/api` (AppState, SQLite + migrations 0001→0007, stockage, file de jobs, binaires ffmpeg/ffprobe + Kokoro embarqué, security, models/error), server functions projets/jobs/settings, tests migrations/stockage/jobs/sécurité. **Porté** (31 tests backend).
 - **DX-2 — Fournisseurs IA** : providers, secrets keyring, `genai`, images, TTS cloud, presets/prompts. **Porté** (CRUD providers, test connexion, fallback priorité, genai JSON structuré, secrets keyring/env, images/TTS cloud avec cache et retries, styles/lieux/voix/prompts ; 52 tests backend).
 - **DX-3 — Moteur narratif** : script LLM, édition manuelle, storyboard, prompts, régénération. **Porté** (bible projet/personnages/lieux, découpage LLM JSON structuré 1 épisode/300 mots, édition manuelle + réordonnancement + régénération de ligne, storyboard N=ceil(durée/3,6 s) avec prompts/obsolescence/focus, server functions + tests).
@@ -30,15 +30,16 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 - **DX-13 — Découpage multi-parties fiable** : corriger le bug « un seul épisode » (ex. Le Corbeau et le Renard = 2 parties / 2 vidéos) ; règle durée > 90 s ⇒ ≥ 2 épisodes, couverture complète, nombre de parties manuel/auto, tests de régression. **À porter.**
 - **DX-14 — Métadonnées de publication manuelle** : titre, description/caption, tags/hashtags, mention IA par épisode/plateforme, édition, copie un clic, export JSON. **À porter.**
 - **DX-15 — Publication automatique réseaux sociaux** : connecteurs configurables (treg MCP/Postiz/APIs TikTok/YouTube/Instagram/Facebook), Réglages → Publication, publication un clic via job, statut/retry, tests. **À porter.**
-- **DX-9 — Qualité, CI, release, docs** : tests workspace, golden render, CI GitHub Actions, workflow release desktop, doc réconciliée, audit sécurité, E2E réel. **À faire.**
+- **DX-9 — Qualité, CI, release, docs** : tests workspace, golden render, CI GitHub Actions, workflow release desktop, doc réconciliée, audit sécurité, E2E réel. **Porté** (CI fmt/clippy/tests/build web, release desktop sur tag avec `deb` + `rpm`, sidecars et signature minisign/`latest.json` optionnelle, veille `cargo audit` hebdomadaire, smoke tests ignorés documentés, audit RustSec consigné et avis acceptés justifiés).
 - **DX-10 — Validation E2E desktop + web** avec vraies clés (voir [E2E_DESKTOP.md](E2E_DESKTOP.md)) et parcours web Dokploy via `agent-browser`. **En attente.**
 - **DX-11 — Auth par défaut** : compte seedé `admin` / `story-creator` haché (Argon2id), écran de connexion desktop/web, changement identifiant/mot de passe dans Réglages → Compte, session web/CSRF, tests sécurité. **À porter.**
 - **DX-12 — Défauts éditables** : aucune URL d’API ni aucun modèle figé ; profils fournisseurs (URL/modèles texte/image/TTS/priorité/activation) éditables dans Réglages → Fournisseurs IA, réinitialisation des seeds, presets styles/voix/plateformes éditables. **À porter.**
 
 ## Statut (2026-12-22)
 
-- DX-0 scaffold Dioxus 0.7.1 : **terminé** (workspace 5 crates, `Cargo.toml`, docs adaptées).
+- DX-0 scaffold Dioxus 0.7.10 : **terminé** (workspace 5 crates, `Cargo.toml`, docs adaptées).
 - DX-6 UI Dioxus : **portée** dans `packages/ui` (routes `/`, `/wizard`, `/studio`, `/settings`, composants partagés, `api_client`, état réactif/signaux, thème sombre/clair/système, DebugPanel dev redacté, accessibilité/responsive/motion réduit, tests UI).
+- DX-9 Qualité/CI/release/docs : **porté** (`.github/workflows/{ci,release-desktop,deps}.yml`, `scripts/latest-json.py`, `docs/E2E_DESKTOP.md`, `docs/SECURITY_AUDIT.md` ; `cargo test --workspace` 98 tests + 10 smoke ignorés, clippy `-D warnings`, fmt OK).
 - DX-8 Web + Dokploy : **porté** dans `packages/web` (Axum explicite avec CSP/en-têtes de sécurité, limite de corps, rejet CSRF `Origin`), transferts navigateur base64 bornés (`upload_stage_file`, `project_export_zip_transfer`) réutilisés par les imports ZIP/média/musique, `Dockerfile` multi-stage + `docker-compose.yml`, déploiement Dokploy `story-creator-dx` sur `story-creator.applix.fr` avec volume persistant `/data` ; testé avec `agent-browser` (hydratation, création de projet, export/import ZIP, téléchargement Kokoro complet vérifié SHA-256).
 - DX-7 Desktop natif : **porté** dans `packages/desktop` (fenêtre/icônes/instance unique + focus, dialogues `rfd`, notifications `notify-rust`, liens externes `open`, mises à jour GitHub Releases vérifiées minisign, `Dioxus.toml`, sidecars `scripts/fetch-ffmpeg.mjs` ; backend embarqué via `api/server`) ; progression réelle des téléchargements Kokoro (`local_tts_download_status`, annulation) dans Réglages → Voix.
 - DX-1 fondations backend : **porté** dans `packages/api` (AppState, SQLite/migrations, stockage/manifeste/ZIP, JobManager, binaires ffmpeg/ffprobe + Kokoro embarqué, security, server functions projets/jobs/settings, tests).
@@ -47,7 +48,7 @@ Les tâches détaillées d'origine sont dans Kaneo : projet `n7dn15nl1f9mlh18dx2
 - DX-4 production média : **porté** dans `packages/api` (`voice.rs`, `local_tts.rs`, `pronunciation.rs`, `library.rs`, `production.rs`, `soundtrack.rs`, `review.rs`, server functions et tests ; Kokoro local intégré et Piper retiré).
 - DX-3 moteur narratif et storyboard : **porté** dans `packages/api` (`bible.rs`, `script.rs`, `storyboard.rs`, server functions `project_bible_*`, `character_*`, `script_*`, `episode/scene/line_*`, `storyboard_*`, tests).
 - DX-2 fournisseurs IA et médias cloud : **porté** dans `packages/api` (providers + clés keyring/env, texte genai JSON, images/TTS cloud avec cache, retries et fallback, presets styles/lieux/voix, prompts).
-- Fonctionnalités métier restantes : durcissement web/Dokploy (DX-8), CI/release (DX-9), E2E (DX-10), auth par défaut (DX-11), défauts éditables partout (DX-12), découpage multi-parties fiable (DX-13), métadonnées manuelles (DX-14), publication automatique (DX-15).
+- Fonctionnalités métier restantes : E2E (DX-10), auth par défaut (DX-11), défauts éditables partout (DX-12), découpage multi-parties fiable (DX-13), métadonnées manuelles (DX-14), publication automatique (DX-15).
 - Documentation : copiée et adaptée à Dioxus (`README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ROADMAP.md`, guides, licences, sécurité).
 - GitHub : description et topics alignés sur le portage Dioxus.
 
