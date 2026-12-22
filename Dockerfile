@@ -5,11 +5,12 @@ FROM rust:1-bookworm AS builder
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl unzip pkg-config \
     && rm -rf /var/lib/apt/lists/*
-RUN curl -sSL https://dioxus.dev/install.sh | sh -s dx-v0.7.12
+RUN rustup target add wasm32-unknown-unknown \
+    && curl -sSL https://dioxus.dev/install.sh | sh -s dx-v0.7.12
 ENV PATH="/root/.cargo/bin:${PATH}"
 WORKDIR /app
 COPY . .
-RUN dx build --web --package web --release
+RUN dx build --web --package web --release --force-sequential
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
