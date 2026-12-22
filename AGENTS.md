@@ -66,6 +66,13 @@ docker compose up --build
 - Web déployé : https://story-creator.applix.fr (Dokploy, app `story-creator-dx`, volume `story-creator-data` monté sur `/data`).
 - Web : `packages/web/src/main.rs` monte un Axum explicite (en-têtes de sécurité, limite de corps 96 Mo, rejet CSRF par `Origin`) ; `Dockerfile`/`docker-compose.yml` construisent l'image (ffmpeg inclus) avec volume `/data`. Les transferts navigateur (ZIP/média/musique, export ZIP) passent par `upload_stage_file`/`project_export_zip_transfer` (base64, ≤ 64 Mo).
 
+## Sentry
+
+- Intégration SDK directe : crate `sentry` (rustls) dans `packages/api` via `api::observability::init(service)`, appelée au démarrage des entrées serveur web (`packages/web`) et desktop, plus `sentry-tower` sur le routeur Axum web (capture des réponses 5xx).
+- DSN uniquement par variable d'environnement : `STORY_CREATOR_SENTRY_DSN` (ou `SENTRY_DSN` standard). Jamais de DSN ni de clé dans le dépôt, SQLite, les exports ou les logs.
+- Variables optionnelles : `STORY_CREATOR_ENVIRONMENT` / `SENTRY_ENVIRONMENT` (défaut `development`/`production` selon le build) ; la release est `story-creator@<version>`.
+- Projet Rustrak « Story Creator DX » (id 12) : le DSN se copie depuis l'interface Rustrak et se configure dans l'environnement de déploiement.
+
 ## Kaneo (suivi projet)
 
 - Workspace : **Aplix** — `GAiYlKA3Nr2yEh3Ea40IY0f0tvK4rjQ0`.

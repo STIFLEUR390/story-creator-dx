@@ -24,6 +24,8 @@ mod library;
 #[cfg(feature = "server")]
 mod local_tts;
 #[cfg(feature = "server")]
+pub mod observability;
+#[cfg(feature = "server")]
 mod phonetic;
 #[cfg(feature = "server")]
 mod platform;

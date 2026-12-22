@@ -51,6 +51,7 @@ async fn main() {
         )
     }
 
+    let _observability = api::observability::init("web");
     let address = dioxus::cli_config::fullstack_address_or_localhost();
     let router = axum::Router::new()
         .serve_dioxus_application(ServeConfig::new(), ui::App)
@@ -72,6 +73,9 @@ async fn main() {
         ))
         .layer(header_layer("cross-origin-opener-policy", "same-origin"))
         .layer(header_layer("cross-origin-resource-policy", "same-origin"))
+        // Axum applies layers in reverse order: HTTP layer before the Hub layer.
+        .layer(sentry_tower::SentryHttpLayer::new().enable_transaction())
+        .layer(sentry_tower::NewSentryLayer::<axum::extract::Request>::new_from_top())
         // Cross-site POSTs (CSRF) are rejected when the browser sends an Origin.
         .layer(axum::middleware::from_fn(
             |request: axum::extract::Request, next: axum::middleware::Next| async move {
