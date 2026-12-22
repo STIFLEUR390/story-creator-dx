@@ -561,3 +561,214 @@ pub struct UpdateLocationInput {
     pub description: Option<String>,
     pub visual_markers: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Character {
+    pub id: String,
+    pub project_id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub visual_markers: Option<String>,
+    pub voice_profile_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateCharacterInput {
+    pub project_id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub visual_markers: Option<String>,
+    pub voice_profile_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateCharacterInput {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub visual_markers: Option<String>,
+    pub voice_profile_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateProjectBibleInput {
+    pub tone: Option<String>,
+    pub era: Option<String>,
+    pub palette: Option<String>,
+    pub style_preset_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectBible {
+    pub project: Project,
+    pub style_preset: Option<StylePreset>,
+    pub characters: Vec<Character>,
+    pub locations: Vec<Location>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptLine {
+    pub id: String,
+    pub episode_id: String,
+    pub scene_id: Option<String>,
+    pub position: i64,
+    pub text: String,
+    pub speaker_character_id: Option<String>,
+    pub speaker_name: Option<String>,
+    pub audio_asset_id: Option<String>,
+    pub audio_path: Option<String>,
+    pub duration_ms: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptScene {
+    pub id: String,
+    pub episode_id: String,
+    pub position: i64,
+    pub title: String,
+    pub description: Option<String>,
+    pub image_prompt: Option<String>,
+    pub lines: Vec<ScriptLine>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptEpisode {
+    pub id: String,
+    pub project_id: String,
+    pub number: i64,
+    pub title: String,
+    pub summary: Option<String>,
+    pub estimated_duration_ms: i64,
+    pub scenes: Vec<ScriptScene>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptManifest {
+    pub project_id: String,
+    pub episodes: Vec<ScriptEpisode>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ScriptSplitInput {
+    pub project_id: String,
+    pub text: Option<String>,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateEpisodeInput {
+    pub title: Option<String>,
+    pub summary: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateSceneInput {
+    pub episode_id: String,
+    pub title: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateSceneInput {
+    pub title: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CreateLineInput {
+    pub episode_id: String,
+    pub scene_id: Option<String>,
+    pub text: String,
+    pub speaker_character_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateLineInput {
+    pub text: Option<String>,
+    pub scene_id: Option<String>,
+    pub speaker_character_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RegenerateLineInput {
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub instructions: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryboardShot {
+    pub id: String,
+    pub episode_id: String,
+    pub scene_id: Option<String>,
+    pub scene_title: Option<String>,
+    pub position: i64,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub duration_ms: i64,
+    pub description: String,
+    pub prompt: String,
+    pub prompt_hash: String,
+    pub image_asset_id: Option<String>,
+    pub image_path: Option<String>,
+    pub image_generated_prompt_hash: Option<String>,
+    pub needs_regeneration: bool,
+    pub crop_focus_x: f64,
+    pub crop_focus_y: f64,
+    pub review_status: String,
+    pub review_flags: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryboardResult {
+    pub episode_id: String,
+    pub total_duration_ms: i64,
+    pub image_count: usize,
+    pub shots: Vec<StoryboardShot>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateShotInput {
+    pub description: Option<String>,
+    pub prompt: Option<String>,
+    pub crop_focus_x: Option<f64>,
+    pub crop_focus_y: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RegenerateShotImageInput {
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub input_references: Option<Vec<String>>,
+    pub resolution: Option<String>,
+}

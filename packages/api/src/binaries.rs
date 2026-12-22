@@ -360,7 +360,6 @@ pub fn tool_path(connection: &Connection, kind: BinaryKind) -> ApiResult<PathBuf
     .map_err(|error| ApiError::new("BINARY_UNAVAILABLE", format!("{}: {error}", kind.as_str())))
 }
 
-#[cfg(test)]
 pub fn ensure_png_file(
     connection: &Connection,
     source: &Path,

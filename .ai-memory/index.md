@@ -25,6 +25,7 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 
 - DX-1 backend porté dans `packages/api` : AppState, SQLite + migrations 0001→0007, stockage projets/manifeste/ZIP, JobManager, binaires ffmpeg/ffprobe, security, server functions projets/jobs/settings (31 tests).
 - DX-2 porté dans `packages/api` : providers éditables + secrets keyring/env, texte genai, images/TTS cloud (cache, retries, fallback), presets styles/lieux/voix, prompts.
+- DX-3 porté dans `packages/api` : bible projet (ton/époque/palette/style), personnages et lieux (CRUD + rafraîchissement prompts/manifeste + obsolescence images), découpage LLM JSON structuré et transactionnel, édition manuelle épisodes/scènes/lignes + réordonnancement + régénération ligne, storyboard `N=ceil(durée/3,6 s)` avec prompts/hash/focus ; 61 tests backend.
 - TTS local Kokoro-82M intégré dans `packages/api/src/kokoro.rs` (kokoro-micro/ONNX Runtime, voix `ff_siwis`, modèle/voix vérifiés SHA-256 dans `models/kokoro/`, provider `local-kokoro`) ; Piper retiré ; `vendor/ort-sys` patch TLS Rustls pour build sans OpenSSL. 55 tests backend, 7 smoke ignorés.
 - UI et fonctionnalités métier restantes encore dans le dépôt Tauri de référence (DX-3+).
 - Documentation adaptée le 2026-12-21 ; filenames : `docs/API.md` remplace `docs/IPC.md`.

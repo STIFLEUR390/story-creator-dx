@@ -1,5 +1,7 @@
 //! Shared fullstack server functions and backend for Story Creator DX.
 
+#[cfg(feature = "server")]
+mod bible;
 pub mod error;
 pub mod models;
 
@@ -22,6 +24,8 @@ mod prompts;
 #[cfg(feature = "server")]
 mod providers;
 #[cfg(feature = "server")]
+mod script;
+#[cfg(feature = "server")]
 mod secrets;
 #[cfg(feature = "server")]
 mod security;
@@ -31,6 +35,8 @@ mod seed;
 mod state;
 #[cfg(feature = "server")]
 mod storage;
+#[cfg(feature = "server")]
+mod storyboard;
 #[cfg(feature = "server")]
 mod tts;
 
