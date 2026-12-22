@@ -28,6 +28,17 @@ fn engines() -> &'static EngineCache {
     ENGINES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Drop loaded Kokoro engines to release ONNX Runtime memory between long
+/// operations (voice generation followed by rendering on a small server).
+pub fn clear_engine_cache() {
+    if let Some(cache) = ENGINES.get() {
+        cache
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clear();
+    }
+}
+
 fn env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name)
         .map(PathBuf::from)

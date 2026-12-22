@@ -113,6 +113,14 @@ pub fn get_episode_timings(connection: &Connection, episode_id: &str) -> ApiResu
     load_timings(connection, episode_id)
 }
 
+struct KokoroCacheGuard;
+
+impl Drop for KokoroCacheGuard {
+    fn drop(&mut self) {
+        crate::kokoro::clear_engine_cache();
+    }
+}
+
 pub async fn generate_episode_voice(
     db: Arc<Mutex<Connection>>,
     paths: &StoragePaths,
@@ -120,6 +128,9 @@ pub async fn generate_episode_voice(
     episode_id: &str,
     input: VoiceGenerateInput,
 ) -> ApiResult<VoiceGenerationResult> {
+    // Release the Kokoro model once the episode is voiced; rendering and other
+    // long jobs need the memory on small servers.
+    let _kokoro_cache_guard = KokoroCacheGuard;
     let (
         project_id,
         episode_number,
