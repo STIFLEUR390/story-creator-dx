@@ -49,12 +49,13 @@ cargo test --workspace
 cargo test -p desktop --features desktop native::server::tests
 node scripts/fetch-ffmpeg.mjs
 dx build --desktop --package desktop
-dx bundle --desktop --package desktop --package-types deb
+dx bundle --desktop --package desktop --package-types deb --package-types rpm
 dx build --web --package web
 ```
 
 ## Pièges connus
 
 - Desktop Dioxus fullstack : la fonctionnalité `desktop` active `api/server` pour exécuter les server functions en processus (pas de serveur HTTP local). Le `with_navigation_handler` doit laisser passer `dioxus://` / `http(s)://dioxus.*` sinon la webview reste blanche ; les liens externes passent par `open::that`.
-- `Dioxus.toml` (racine) porte le bundle/icônes/`external_bin` ffmpeg/ffprobe ; les sidecars sont dans `packages/desktop/binaries/` (gitignoré) et résolus en dev par `binaries.rs`.
+- `Dioxus.toml` (racine) porte le bundle/icônes/`external_bin` ffmpeg/ffprobe ; les sidecars sont dans `packages/desktop/binaries/` (gitignoré) et résolus en dev par `binaries.rs`. Les icônes de la liste bundle doivent avoir des tailles uniques (le bundler RPM refuse les doublons de destination), d'où la liste volontairement dédoublonnée.
+- CI/release GitHub Actions : `.github/workflows/ci.yml` (fmt, clippy -D warnings, tests workspace, `dx build --web`) et `.github/workflows/release-desktop.yml` (tag `v*` : sidecars ffmpeg puis `dx bundle` Linux `deb` + `rpm`, artefacts et release GitHub).
 - `dx` 0.7.12 construit à la fois le client (`desktop`) et un serveur (`server`) pour les crates fullstack ; ne pas paralléliser les builds lourds dans ce conteneur (~2,5 Go de RAM, disque limité).
