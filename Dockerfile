@@ -6,7 +6,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl unzip pkg-config \
     && rm -rf /var/lib/apt/lists/*
 RUN rustup target add wasm32-unknown-unknown \
-    && curl -sSL https://dioxus.dev/install.sh | bash -s dx-v0.7.12
+    && curl -sSL https://dioxus.dev/install.sh | bash -s v0.7.12
 ENV PATH="/root/.cargo/bin:${PATH}"
 WORKDIR /app
 COPY . .
