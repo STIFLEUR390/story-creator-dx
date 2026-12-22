@@ -222,6 +222,7 @@ docs/                         documentation adaptée au portage
   - `/studio` : atelier unique de production (bible, médias, scénario, voix + lexique, storyboard, animations, sous-titres, bande son, rendu/file de jobs).
   - `/settings` : fournisseurs, styles, voix, préférences, diagnostics, échantillons, notifications, mises à jour.
 - Instance unique : une seconde ouverture réactive la fenêtre existante (côté desktop).
+- Thème : sombre, clair ou système, **système par défaut**, appliqué avant le CSS et suivi en direct quand l'OS change ; préférence persistée dans SQLite (`ui_theme`).
 - Mises à jour signées : vérification **manuelle uniquement** dans **Réglages → Mises à jour** (endpoint GitHub Releases ; signature vérifiée avant installation).
 - DebugPanel (dev uniquement) : appels server functions et événements runtime, avec redaction des secrets ; absent du bundle de production.
 
@@ -229,12 +230,15 @@ docs/                         documentation adaptée au portage
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked
-cargo test --workspace --locked
-# frontend web / desktop
-dx check --web --package web
-dx check --desktop --package desktop
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo test -p desktop --features desktop
+# builds web / desktop
+dx build --web --package web
+dx build --desktop --package desktop
 ```
+
+État vérifié le 2026-12-22 : `cargo test --workspace` = 98 tests verts + 10 smoke tests ignorés (documentés), 2 tests desktop natifs, clippy `-D warnings` et fmt OK, builds web et desktop OK, bundle Linux `deb` + `rpm`.
 
 - Suite Rust cible : tests par module (migrations, stockage/export/import, jobs/annulation effective, binaires, providers/fallback/genai, presets/prompts, TTS cloud et Kokoro local, lexique de prononciation, téléchargement/reprise/hash des voix, images, bible, scénario, storyboard, voix off cache/reprise, bibliothèque, lots d’images, mixage audio, revue, plateformes/animations, ASS/safe zones, golden render + 4 plateformes 1080×1920 + QA étendue + aperçu, sécurité, archivage/overview).
 - Smoke tests réels optionnels (ignorés par défaut) :
