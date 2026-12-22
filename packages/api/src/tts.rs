@@ -43,6 +43,7 @@ fn cache_key(
     speed: Option<f32>,
     format: &str,
     text: &str,
+    phoneme_text: Option<&str>,
 ) -> String {
     let mut hasher = Sha256::new();
     hasher.update(provider_id.as_bytes());
@@ -60,6 +61,8 @@ fn cache_key(
     hasher.update(format.as_bytes());
     hasher.update(b"|");
     hasher.update(text.as_bytes());
+    hasher.update(b"|");
+    hasher.update(phoneme_text.unwrap_or("").as_bytes());
     format!("{:x}", hasher.finalize())
 }
 
@@ -128,6 +131,11 @@ pub async fn synthesize_speech(
         ));
     }
 
+    let phoneme_text = input
+        .phoneme_text
+        .clone()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
     let (preferred_id, candidates, model_override, voice, language, instructions, speed, format) = {
         let connection = db
             .lock()
@@ -313,6 +321,7 @@ pub async fn synthesize_speech(
             speed,
             &plan_format,
             &text,
+            phoneme_text.as_deref(),
         );
         plans.push(CandidatePlan {
             provider,
@@ -381,10 +390,20 @@ pub async fn synthesize_speech(
             let target = cache_dir.join(&file_name);
             let temp = cache_dir.join(format!("{}.part.wav", plan.key));
             let _ = std::fs::remove_file(&temp);
-            if let Err(error) =
+            let synth_result = if let Some(phonemes) = phoneme_text.as_deref() {
+                crate::kokoro::synthesize_phonemes_to_file(
+                    paths,
+                    phonemes,
+                    &voice,
+                    speed.unwrap_or(1.0),
+                    &temp,
+                )
+                .await
+            } else {
                 crate::kokoro::synthesize_to_file(paths, &text, &voice, speed.unwrap_or(1.0), &temp)
                     .await
-            {
+            };
+            if let Err(error) = synth_result {
                 let _ = std::fs::remove_file(&temp);
                 attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
                 last_error = Some(error);
@@ -883,5 +902,38 @@ mod tests {
             .unwrap();
         assert!(second.cached);
         assert_eq!(second.path, first.path);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "requires Kokoro model files in STORY_CREATOR_KOKORO_MODEL_PATH / STORY_CREATOR_KOKORO_VOICES_PATH"]
+    async fn real_kokoro_phoneme_injection_uses_explicit_phonemes() {
+        let dir = tempdir().unwrap();
+        let paths = StoragePaths::new(dir.path().join("app-data"));
+        let connection = open_database(&paths.db_path).unwrap();
+        let ffprobe = fake_ffprobe(dir.path());
+        write_setting(&connection, "ffprobe_path", ffprobe.to_str().unwrap()).unwrap();
+        let db = Arc::new(Mutex::new(connection));
+        let client = reqwest::Client::new();
+        let input = TtsSynthesizeInput {
+            provider_id: Some("local-kokoro".into()),
+            voice_profile_id: Some("voice-preset-local-kokoro".into()),
+            text: "Axoum est loin.".into(),
+            phoneme_text: Some("aksˈum ɛ lwɛ̃.".into()),
+            ..Default::default()
+        };
+        let first = synthesize_speech(Arc::clone(&db), &paths, &client, input.clone(), 1)
+            .await
+            .unwrap();
+        assert_eq!(first.provider_id, "local-kokoro");
+        assert_eq!(first.format, "wav");
+        assert!(first.bytes > 10_000);
+        let mut other = input;
+        other.phoneme_text = Some("aksˈom ɛ lwɛ̃.".into());
+        let second = synthesize_speech(Arc::clone(&db), &paths, &client, other, 1)
+            .await
+            .unwrap();
+        assert_ne!(second.cache_key, first.cache_key);
+        assert!(!second.cached);
     }
 }

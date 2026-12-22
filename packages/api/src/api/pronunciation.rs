@@ -124,7 +124,7 @@ pub async fn pronunciation_synthesize_preview(
         crate::security::validate_id_component(&project_id)?;
         let state = crate::state::state()?;
         let db = std::sync::Arc::clone(&state.db);
-        let (transformed, applied_rules, resolved_profile_id) = {
+        let (transformed, request_text, applied_rules, phoneme_text, resolved_profile_id) = {
             let connection = state.lock_db()?;
             let project = crate::storage::get_project(&connection, &project_id)?;
             let profile_id = input
@@ -138,9 +138,15 @@ pub async fn pronunciation_synthesize_preview(
                         .and_then(|profiles| profiles.into_iter().next().map(|profile| profile.id))
                 });
             let rules = crate::pronunciation::list_rules(&connection, &project_id)?;
+            let (orthographic, _) = crate::pronunciation::apply_rules(&input.text, &rules, false);
             let (transformed, applied) =
-                crate::pronunciation::apply_rules(&input.text, &rules, false);
-            (transformed, applied, profile_id)
+                crate::pronunciation::apply_rules(&input.text, &rules, true);
+            let phoneme_text =
+                match crate::pronunciation::kokoro_phoneme_plan(&orthographic, &rules) {
+                    Ok(plan) if plan.used_ipa => Some(plan.phonemes),
+                    _ => None,
+                };
+            (transformed, orthographic, applied, phoneme_text, profile_id)
         };
         let original = input.text.clone();
         let mut request = input;
@@ -148,7 +154,8 @@ pub async fn pronunciation_synthesize_preview(
         if request.voice_profile_id.is_none() {
             request.voice_profile_id = resolved_profile_id;
         }
-        request.text = transformed.clone();
+        request.text = request_text;
+        request.phoneme_text = phoneme_text;
         request.response_format = Some("wav".to_string());
         let result =
             crate::tts::synthesize_speech_default(db, &state.paths, &state.http, request).await?;

@@ -374,6 +374,37 @@ impl TtsEngine {
         }
     }
 
+    /// Synthesize directly from Kokoro phonemes (already tokenized alphabet),
+    /// bypassing the built-in grapheme-to-phoneme step. Used for explicit
+    /// pronunciation overrides (IPA converted to Kokoro symbols).
+    pub fn synthesize_phonemes_with_options(
+        &self,
+        phonemes: &str,
+        voice: Option<&str>,
+        speed: f32,
+        gain: f32,
+    ) -> Result<Vec<f32>, String> {
+        if self.fallback_mode {
+            debug_log!("🎤 Playing fallback message while downloading voice model...");
+            return wav_to_f32(FALLBACK_MESSAGE);
+        }
+        let voice = voice.unwrap_or(DEFAULT_VOICE);
+        let chunks = chunk_raw_phonemes(phonemes);
+        if chunks.is_empty() {
+            return Err("No phonemes provided for synthesis".to_string());
+        }
+        let on_gpu = self.backend().is_gpu();
+        match self.synthesize_phoneme_chunks(&chunks, voice, speed, gain) {
+            Err(e) if on_gpu && e.starts_with(INFERENCE_FAILED_ON) => {
+                debug_log!("⚠️  {} - falling back to CPU", e);
+                self.fallback_to_cpu()
+                    .map_err(|rebuild| format!("{} (CPU fallback also failed: {})", e, rebuild))?;
+                self.synthesize_phoneme_chunks(&chunks, voice, speed, gain)
+            }
+            result => result,
+        }
+    }
+
     /// The phonemes this engine would synthesize for `text` in `voice`.
     ///
     /// Exposed for inspection; synthesis always goes through
@@ -767,6 +798,60 @@ fn push_packed(chunks: &mut Vec<String>, phonemes: String) {
         }
     }
     chunks.push(phonemes.trim().to_string());
+}
+
+/// Direct phoneme string -> chunks each within the model's context length.
+fn chunk_raw_phonemes(phonemes: &str) -> Vec<String> {
+    let mut chunks = Vec::new();
+    let mut current = String::new();
+    let mut count = 0usize;
+    for word in phonemes.split_whitespace() {
+        let word_count = vocab::phoneme_count(word);
+        if word_count > vocab::MAX_PHONEMES {
+            if count > 0 {
+                chunks.push(current.trim().to_string());
+                current.clear();
+                count = 0;
+            }
+            let mut part = String::new();
+            let mut part_count = 0usize;
+            for ch in word.chars() {
+                let inc = if vocab::phoneme_count(&ch.to_string()) > 0 {
+                    1
+                } else {
+                    0
+                };
+                if part_count + inc > vocab::MAX_PHONEMES && part_count > 0 {
+                    chunks.push(std::mem::take(&mut part));
+                    part_count = 0;
+                }
+                part.push(ch);
+                part_count += inc;
+            }
+            if !part.is_empty() {
+                chunks.push(part);
+            }
+            continue;
+        }
+        if count > 0 && count + 1 + word_count > vocab::MAX_PHONEMES {
+            chunks.push(current.trim().to_string());
+            current.clear();
+            count = 0;
+        }
+        if count > 0 {
+            current.push(' ');
+            count += 1;
+        }
+        current.push_str(word);
+        count += word_count;
+    }
+    if count > 0 {
+        chunks.push(current.trim().to_string());
+    }
+    chunks
+        .into_iter()
+        .filter(|chunk| vocab::phoneme_count(chunk) > 0)
+        .collect()
 }
 
 /// Text -> phoneme chunks, each within the model's context length.

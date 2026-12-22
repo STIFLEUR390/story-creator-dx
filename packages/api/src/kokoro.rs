@@ -145,6 +145,44 @@ pub async fn synthesize_to_file(
     speed: f32,
     destination: &Path,
 ) -> ApiResult<usize> {
+    synthesize_internal(
+        paths,
+        Some(text.to_string()),
+        None,
+        voice,
+        speed,
+        destination,
+    )
+    .await
+}
+
+/// Synthèse directe depuis des phonèmes Kokoro (injection IPA convertie).
+pub async fn synthesize_phonemes_to_file(
+    paths: &StoragePaths,
+    phonemes: &str,
+    voice: &str,
+    speed: f32,
+    destination: &Path,
+) -> ApiResult<usize> {
+    synthesize_internal(
+        paths,
+        None,
+        Some(phonemes.to_string()),
+        voice,
+        speed,
+        destination,
+    )
+    .await
+}
+
+async fn synthesize_internal(
+    paths: &StoragePaths,
+    text: Option<String>,
+    phonemes: Option<String>,
+    voice: &str,
+    speed: f32,
+    destination: &Path,
+) -> ApiResult<usize> {
     let engine = engine_for(paths).await?;
     let voice = voice.trim();
     let voice = if voice.is_empty() {
@@ -159,16 +197,29 @@ pub async fn synthesize_to_file(
         )));
     }
     let engine_for_task = Arc::clone(&engine);
-    let text = text.to_string();
     let voice = voice.to_string();
     let target = destination.to_path_buf();
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let bytes = tokio::task::spawn_blocking(move || {
-        let audio = engine_for_task
-            .synthesize_with_options(&text, Some(&voice), speed, 1.0, Some("fr"))
-            .map_err(|error| ApiError::new("KOKORO_ERROR", format!("Synthèse Kokoro: {error}")))?;
+        let audio = if let Some(phonemes) = phonemes {
+            engine_for_task
+                .synthesize_phonemes_with_options(&phonemes, Some(&voice), speed, 1.0)
+                .map_err(|error| {
+                    ApiError::new(
+                        "KOKORO_ERROR",
+                        format!("Synthèse Kokoro (phonèmes): {error}"),
+                    )
+                })?
+        } else {
+            let text = text.unwrap_or_default();
+            engine_for_task
+                .synthesize_with_options(&text, Some(&voice), speed, 1.0, Some("fr"))
+                .map_err(|error| {
+                    ApiError::new("KOKORO_ERROR", format!("Synthèse Kokoro: {error}"))
+                })?
+        };
         let target_str = target.to_string_lossy().to_string();
         engine_for_task
             .save_wav(&target_str, &audio)

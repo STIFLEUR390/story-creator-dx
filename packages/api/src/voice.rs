@@ -129,7 +129,7 @@ pub async fn generate_episode_voice(
         force,
         lines,
         rules,
-        allow_ipa,
+        use_kokoro_phoneme_plan,
         use_phonetic_llm,
         phonetic_options,
     ) = {
@@ -225,7 +225,20 @@ pub async fn generate_episode_voice(
         let preferred_provider = provider_override
             .clone()
             .or_else(|| profile.provider_id.clone());
-        let allow_ipa = pronunciation::allows_ipa(&connection, preferred_provider.as_deref());
+        let use_kokoro_phoneme_plan = match preferred_provider.as_deref() {
+            Some(provider_id) => {
+                connection
+                    .query_row(
+                        "SELECT kind FROM provider_configs WHERE id = ?1",
+                        params![provider_id],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .optional()?
+                    .as_deref()
+                    == Some("local-kokoro")
+            }
+            None => true,
+        };
         let use_phonetic_llm = input.use_phonetic_llm.unwrap_or(false);
         let phonetic_options = crate::phonetic::RewriteOptions {
             provider_id: input.phonetic_provider_id.clone(),
@@ -241,7 +254,7 @@ pub async fn generate_episode_voice(
             input.force.unwrap_or(false),
             lines,
             rules,
-            allow_ipa,
+            use_kokoro_phoneme_plan,
             use_phonetic_llm,
             phonetic_options,
         )
@@ -253,7 +266,7 @@ pub async fn generate_episode_voice(
     let mut failed = 0usize;
 
     for (line_id, position, text, line_duration, audio_asset_id) in lines {
-        let (synthesized_text, applied_rules, phonetic_extra) = if use_phonetic_llm {
+        let (synthesized_text, mut applied_rules, mut phonetic_extra) = if use_phonetic_llm {
             match crate::phonetic::rewrite_line(
                 Arc::clone(&db),
                 &project_id,
@@ -273,8 +286,7 @@ pub async fn generate_episode_voice(
                     (result.transformed, result.applied_rules, Some(extra))
                 }
                 Err(error) => {
-                    let (transformed, applied) =
-                        pronunciation::apply_rules(&text, &rules, allow_ipa);
+                    let (transformed, applied) = pronunciation::apply_rules(&text, &rules, false);
                     (
                         transformed,
                         applied,
@@ -286,12 +298,46 @@ pub async fn generate_episode_voice(
                 }
             }
         } else {
-            let (transformed, applied) = pronunciation::apply_rules(&text, &rules, allow_ipa);
+            let (transformed, applied) = pronunciation::apply_rules(&text, &rules, false);
             (transformed, applied, None)
+        };
+        let mut phoneme_text: Option<String> = None;
+        if use_kokoro_phoneme_plan {
+            match pronunciation::kokoro_phoneme_plan(&synthesized_text, &rules) {
+                Ok(plan) if plan.used_ipa => {
+                    for rule in plan.applied_rules {
+                        if !applied_rules.contains(&rule) {
+                            applied_rules.push(rule);
+                        }
+                    }
+                    phoneme_text = Some(plan.phonemes);
+                    match phonetic_extra.as_mut() {
+                        Some(serde_json::Value::Object(map)) => {
+                            map.insert("kokoroPhonemeInjection".into(), json!(true));
+                        }
+                        _ => {
+                            phonetic_extra = Some(json!({ "kokoroPhonemeInjection": true }));
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(error) => match phonetic_extra.as_mut() {
+                    Some(serde_json::Value::Object(map)) => {
+                        map.insert("phonemePlanError".into(), json!(error.message));
+                    }
+                    _ => {
+                        phonetic_extra = Some(json!({ "phonemePlanError": error.message }));
+                    }
+                },
+            }
+        }
+        let signature_text = match phoneme_text.as_deref() {
+            Some(phonemes) => format!("{synthesized_text}\u{1f}{phonemes}"),
+            None => synthesized_text.clone(),
         };
         let signature = line_signature(
             &text,
-            &synthesized_text,
+            &signature_text,
             &profile,
             provider_override.as_deref(),
             model_override.as_deref(),
@@ -375,6 +421,7 @@ pub async fn generate_episode_voice(
                 model: model_override.clone(),
                 text: synthesized_text.clone(),
                 response_format: Some("wav".into()),
+                phoneme_text: phoneme_text.clone(),
                 ..Default::default()
             },
             DEFAULT_RETRY_BASE_MS,
@@ -418,6 +465,7 @@ pub async fn generate_episode_voice(
             "synthesizedText": synthesized_text,
             "lexiconApplied": applied_rules,
             "phonetic": phonetic_extra,
+            "phonemes": phoneme_text,
         })
         .to_string();
         {

@@ -13,7 +13,7 @@ Dans **Studio**, ouvrir un projet et un épisode, puis la carte **Lexique de pro
 | Mode | Usage | Exemple | Moteurs |
 | --- | --- | --- | --- |
 | **Réécriture** (`orthographic`) | Remplacer le mot par son orthographe phonétique | `Makeda` → `Makéda` ; `Arwe` → `Arwé` ; `fils` → `fisse` | Kokoro local et TTS cloud |
-| **Phonèmes IPA** (`ipa`) | Injecter la prononciation entre doubles crochets `[[...]]` | `Axoum` → `[[aksˈum]]` ; `Saba` → `[[sabˈa]]` | Non supporté par le moteur Kokoro intégré (le moteur reçoit le texte réécrit) |
+| **Phonèmes IPA** (`ipa`) | Prononciation phonétique explicite, convertie en phonèmes Kokoro pour la synthèse locale | `Axoum` → `aksˈum` ; `Saba` → `sabˈa` | Kokoro local uniquement (injecté dans l'audio, texte et sous-titres inchangés) ; cloud : réécriture orthographique uniquement |
 
 Les règles s'appliquent sur les **mots ou expressions entières**, sans tenir compte de la casse, en respectant la casse du mot d'origine dans la réécriture (`Makeda` → `Makéda`, `MAKEDA` → `MAKÉDA`).
 
@@ -51,6 +51,6 @@ Sous **Aperçu par ligne**, chaque ligne de l'épisode propose :
 
 ## 3.6 Limites
 
-- Les règles **IPA** ne sont pas supportées par le moteur Kokoro intégré ni par le TTS cloud : utilisez la réécriture orthographique avant synthèse.
+- Les règles **IPA** sont supportées par Kokoro local : elles sont converties en phonèmes Kokoro et injectées pour la synthèse audio uniquement (le cloud ignore le mode `ipa` et reçoit le texte réécrit) ; en cas de symbole IPA inconnu, repli sur le texte orthographique.
 - Le lexique n'effectue pas de correction grammaticale ni de traduction ; il remplace des chaînes de texte selon des limites de mots.
 - La détection de candidats est heuristique (mots capitalisés hors début de phrase, nombres, sigles) : une relecture reste nécessaire.

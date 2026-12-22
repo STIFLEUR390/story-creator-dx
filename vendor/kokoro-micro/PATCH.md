@@ -11,3 +11,9 @@ portugais) pour Story Creator DX :
 Le reste du code (inférence Kokoro/ONNX, chargement des voix, G2P roman,
 sauvegarde WAV) est inchangé. Licence Apache-2.0, notices d'origine conservées
 dans `NOTICE` et `LICENSE`.
+
+## Ajout pour Story Creator DX
+
+- `TtsEngine::synthesize_phonemes_with_options` et `chunk_raw_phonemes` :
+  synthèse directe depuis l'alphabet phonétique Kokoro, sans repasser par le
+  G2P, pour injecter les prononciations IPA converties du lexique projet.

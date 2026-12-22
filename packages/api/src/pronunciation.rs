@@ -286,8 +286,7 @@ pub fn preview(
     text: &str,
 ) -> ApiResult<PronunciationPreview> {
     let rules = list_rules(connection, project_id)?;
-    let allow_ipa = allows_ipa(connection, None);
-    let (transformed, applied_rules) = apply_rules(text, &rules, allow_ipa);
+    let (transformed, applied_rules) = apply_rules(text, &rules, true);
     Ok(PronunciationPreview {
         original: text.to_string(),
         transformed,
@@ -296,10 +295,114 @@ pub fn preview(
     })
 }
 
-/// Kokoro-82M integre n'accepte pas l'injection directe de phonemes IPA :
-/// seules les reecritures orthographiques sont appliquees par la synthese.
-pub fn allows_ipa(_connection: &Connection, _provider_id: Option<&str>) -> bool {
-    false
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KokoroPhonemePlan {
+    pub phonemes: String,
+    pub applied_rules: Vec<AppliedPronunciationRule>,
+    pub used_ipa: bool,
+}
+
+/// Convertit une notation IPA (ex. `aksˈum`, `/tɛf/`, `[[sabˈa]]`) vers
+/// l'alphabet phonétique Kokoro. Les symboles inconnus sont refusés pour
+/// éviter une prononciation silencieusement fausse.
+pub fn normalize_ipa_for_kokoro(raw: &str) -> Result<String, String> {
+    let mut value = raw.trim();
+    loop {
+        if value.starts_with("[[") && value.ends_with("]]") && value.len() >= 4 {
+            value = value[2..value.len() - 2].trim();
+        } else if value.len() >= 2
+            && ((value.starts_with('/') && value.ends_with('/'))
+                || (value.starts_with('[') && value.ends_with(']')))
+        {
+            value = value[1..value.len() - 1].trim();
+        } else {
+            break;
+        }
+    }
+    let mut out = String::new();
+    let mut known = 0usize;
+    for ch in value.chars() {
+        if ch.is_whitespace() {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            continue;
+        }
+        let mapped = match ch {
+            'g' | 'G' => 'ɡ',
+            'r' | 'R' => 'ʁ',
+            '\'' => 'ˈ',
+            _ => ch,
+        };
+        if kokoro_micro::g2p::is_known(mapped) {
+            out.push(mapped);
+            known += 1;
+        } else {
+            return Err(format!("Symbole IPA non supporté par Kokoro: '{ch}'"));
+        }
+    }
+    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if known == 0 || out.is_empty() {
+        return Err("Prononciation IPA vide".to_string());
+    }
+    Ok(out)
+}
+
+fn push_kokoro_text_segment(segment: &str, pieces: &mut Vec<String>) -> ApiResult<()> {
+    let trimmed = segment.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    let phonemes = kokoro_micro::g2p::phonemize(trimmed, kokoro_micro::Lang::French)
+        .map_err(|error| ApiError::validation(format!("Phonémisation Kokoro: {error}")))?;
+    let phonemes = phonemes.trim();
+    if !phonemes.is_empty() {
+        pieces.push(phonemes.to_string());
+    }
+    Ok(())
+}
+
+/// Construit la séquence de phonèmes Kokoro d'un texte en remplaçant les
+/// occurrences de règles `ipa` par leurs phonèmes exacts, et en phonémisant
+/// le reste du texte français. Sert uniquement à la synthèse locale : le
+/// texte original et les sous-titres restent inchangés.
+pub fn kokoro_phoneme_plan(
+    text: &str,
+    rules: &[PronunciationRule],
+) -> ApiResult<KokoroPhonemePlan> {
+    let (marked, applied_rules) = apply_rules(text, rules, true);
+    let mut pieces = Vec::new();
+    let mut used_ipa = false;
+    let mut rest = marked.as_str();
+    while let Some(start) = rest.find("[[") {
+        push_kokoro_text_segment(&rest[..start], &mut pieces)?;
+        let after = &rest[start + 2..];
+        let Some(end) = after.find("]]") else {
+            return Err(ApiError::validation("Marqueur IPA non fermé"));
+        };
+        let phonemes =
+            normalize_ipa_for_kokoro(&after[..end]).map_err(|error| ApiError::validation(error))?;
+        pieces.push(phonemes);
+        used_ipa = true;
+        rest = &after[end + 2..];
+    }
+    push_kokoro_text_segment(rest, &mut pieces)?;
+    let mut phonemes = pieces.join(" ");
+    for punctuation in [".", ",", ";", ":", "!", "?", "…", ")", "”", "»"] {
+        phonemes = phonemes.replace(&format!(" {punctuation}"), punctuation);
+    }
+    for punctuation in ["(", "“", "«"] {
+        phonemes = phonemes.replace(&format!("{punctuation} "), punctuation);
+    }
+    let phonemes = phonemes.trim().to_string();
+    if phonemes.is_empty() {
+        return Err(ApiError::validation("Phonèmes Kokoro vides"));
+    }
+    Ok(KokoroPhonemePlan {
+        phonemes,
+        applied_rules,
+        used_ipa,
+    })
 }
 
 pub fn export_json(connection: &Connection, project_id: &str) -> ApiResult<String> {
@@ -496,5 +599,51 @@ mod tests {
         assert!(preview.candidates.contains(&"UNESCO".to_string()));
         assert!(preview.transformed.contains("Makéda"));
         assert!(!preview.applied_rules.is_empty());
+    }
+
+    #[test]
+    fn builds_kokoro_phoneme_plan_with_explicit_ipa_override() {
+        let (_dir, connection, project) = setup();
+        save_rule(
+            &connection,
+            &project.id,
+            PronunciationRuleInput {
+                id: None,
+                source: "Axoum".into(),
+                replacement: "aksˈum".into(),
+                mode: Some("ipa".into()),
+            },
+        )
+        .unwrap();
+        let rules = list_rules(&connection, &project.id).unwrap();
+        let plan = kokoro_phoneme_plan("Axoum est loin.", &rules).unwrap();
+        assert!(plan.used_ipa);
+        assert!(plan.phonemes.contains("aksˈum"));
+        assert!(plan
+            .applied_rules
+            .iter()
+            .any(|rule| rule.source == "Axoum" && rule.mode == "ipa"));
+        assert_eq!(normalize_ipa_for_kokoro("/aksˈum/").unwrap(), "aksˈum");
+        assert_eq!(normalize_ipa_for_kokoro("[[tɛf]]").unwrap(), "tɛf");
+        assert_eq!(normalize_ipa_for_kokoro("gʁɑ̃").unwrap(), "ɡʁɑ̃");
+        assert!(normalize_ipa_for_kokoro("☃").is_err());
+    }
+
+    #[test]
+    fn preview_applies_orthographic_rules_and_marks_ipa() {
+        let (_dir, connection, project) = setup();
+        save_rule(
+            &connection,
+            &project.id,
+            PronunciationRuleInput {
+                id: None,
+                source: "Saba".into(),
+                replacement: "sabˈa".into(),
+                mode: Some("ipa".into()),
+            },
+        )
+        .unwrap();
+        let preview = preview(&connection, &project.id, "Makeda et Saba.").unwrap();
+        assert_eq!(preview.transformed, "Makéda et [[sabˈa]].");
     }
 }

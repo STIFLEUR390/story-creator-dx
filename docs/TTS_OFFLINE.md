@@ -14,12 +14,13 @@ Date : 2026-12-21. Décision mise à jour : le TTS local utilise **Kokoro-82M in
 - **Sortie** : WAV PCM 16 bits, 24 000 Hz, mono, mis en cache dans `cache/tts/` par hash (texte, modèle, voix, vitesse, format) ; durée exacte mesurée par `ffprobe`.
 - **Voix par défaut** : profil seedé `voice-preset-local-kokoro` (`ff_siwis`, modèle `kokoro-82m`, provider `local-kokoro` priorité 0). Les voix cloud OpenAI-compatibles restent disponibles en secours.
 - **Seed / migration** : les anciens défauts `local-piper` et les voix Piper seedées sont migrés vers `local-kokoro` / `ff_siwis` au démarrage (seed idempotent), sans toucher aux providers personnalisés.
-- **G2P français** : règles intégrées à `kokoro-micro` (nasales, lettres muettes, liaison de base, nombres). Le lexique de prononciation par projet (`pronunciation.rs`, règles orthographiques appliquées avant le moteur, défauts `Makeda→Makéda`, `Arwe→Arwé`, `Axoum→Aksoum`, `teff→tèf`) est porté en DX-4 ; l'injection directe de phonèmes IPA `[[...]]` n'est pas exposée par le moteur intégré et les règles `ipa` sont ignorées à la synthèse.
+- **G2P français** : règles intégrées à `kokoro-micro` (nasales, lettres muettes, liaison de base, nombres). Le lexique de prononciation par projet (`pronunciation.rs`, règles orthographiques appliquées avant le moteur, défauts `Makeda→Makéda`, `Arwe→Arwé`, `Axoum→Aksoum`, `teff→tèf`) est porté en DX-4 ; les règles `ipa` du lexique sont converties vers l'alphabet phonétique Kokoro (validation des symboles) et injectées via `synthesize_phonemes_with_options` dans `vendor/kokoro-micro`, sans jamais salir le texte affiché ni les sous-titres ; en cas d'IPA invalide, repli sur le texte orthographique.
 - **Licences** : plus aucun sidecar GPL pour le TTS ; Kokoro-82M et `kokoro-micro` sont Apache-2.0, `ff_siwis` est CC-BY 4.0 (voir `docs/LICENSES.md`). Les binaires ffmpeg/ffprobe restent des sidecars séparés.
 
 ## Intégration
 
 - `packages/api/src/kokoro.rs` : résolution des chemins, cache des moteurs chargés, synthèse bloquante exécutée via `spawn_blocking`, écriture WAV.
+- `pronunciation.rs` / `voice.rs` : conversion IPA → phonèmes Kokoro (`kokoro_phoneme_plan`) pour la seule synthèse locale, texte original conservé pour sous-titres.
 - `packages/api/src/local_tts.rs` : catalogue du bundle Kokoro FR, téléchargement reprenable/annulable (`.part` + Range + SHA-256), suppression sûre ; server functions `local_tts_*`.
 - `packages/api/src/tts.rs` : branche `local-kokoro` prioritaire (format WAV forcé, cache `cache/tts`, `ffprobe`), puis fallback cloud par priorité.
 - `packages/api/src/providers.rs` : kind `local-kokoro`, test de connexion local sans réseau, réinitialisation des défauts.

@@ -474,6 +474,8 @@ pub struct TtsSynthesizeInput {
     pub text: String,
     pub response_format: Option<String>,
     pub speed: Option<f32>,
+    #[serde(default)]
+    pub phoneme_text: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -36,7 +36,7 @@
 ### Voix locale Kokoro
 - Kokoro est intégré directement (aucun binaire ni sidecar `piper` à installer). Au premier appel, l'application télécharge ~310 Mo de modèle Kokoro-82M et ~27 Mo de voix dans `models/kokoro/` (SHA-256 vérifié) ; une connexion est donc requise la première fois. Ensuite la synthèse fonctionne hors ligne.
 - La voix française fournie est `ff_siwis` (CC-BY 4.0, SIWIS). Les voix cloud OpenAI-compatibles restent configurables en secours.
-- Le lexique de prononciation par projet (réécriture orthographique avant le moteur) est porté ; l'injection directe de phonèmes IPA n'est pas supportée par le moteur Kokoro intégré (les règles `ipa` sont stockées mais ignorées).
+- Le lexique de prononciation par projet est porté : réécritures orthographiques et règles `ipa` converties en phonèmes Kokoro injectés pour la synthèse locale uniquement (texte original conservé pour les sous-titres).
 
 ### Rendu et QA
 - Les presets plateformes visent 30–90 s ; un épisode de moins de 30 s rend quand même mais génère un avertissement de durée.
