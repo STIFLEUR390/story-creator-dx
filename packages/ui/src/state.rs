@@ -7,7 +7,6 @@ use crate::redaction::redact;
 use crate::utils::{next_id, sleep_ms};
 
 pub const KEY_THEME: &str = "ui_theme";
-pub const KEY_LANG: &str = "ui_lang";
 pub const KEY_ANIMATIONS: &str = "ui_animations_enabled";
 pub const KEY_NOTIFICATIONS: &str = "ui_notifications_enabled";
 pub const KEY_PROJECT: &str = "ui_current_project_id";
@@ -90,11 +89,6 @@ pub async fn load_prefs() -> LoadedPrefs {
             prefs.theme = value;
         }
     }
-    if let Ok(Some(value)) = api_client::settings_get(KEY_LANG.to_string()).await {
-        if matches!(value.as_str(), "fr" | "en") {
-            prefs.lang = value;
-        }
-    }
     if let Ok(Some(value)) = api_client::settings_get(KEY_ANIMATIONS.to_string()).await {
         prefs.animations_enabled = value != "false";
     }
@@ -115,7 +109,9 @@ pub async fn load_prefs() -> LoadedPrefs {
 }
 
 pub fn save_setting(key: &'static str, value: String) {
-    spawn(async move {
+    // Persist independently from the component scope so navigation right after a
+    // selection (open project, theme switch, …) cannot cancel the write.
+    dioxus::core::spawn_forever(async move {
         let _ = api_client::settings_set(key.to_string(), value).await;
     });
 }
@@ -155,11 +151,6 @@ pub fn set_theme(mut ui: AppUi, theme: String) {
     crate::debug::record_event("theme", &theme);
     ui.theme.set(theme.clone());
     save_setting(KEY_THEME, theme);
-}
-
-pub fn set_lang(mut ui: AppUi, lang: String) {
-    ui.lang.set(lang.clone());
-    save_setting(KEY_LANG, lang);
 }
 
 pub fn set_animations_enabled(mut ui: AppUi, enabled: bool) {

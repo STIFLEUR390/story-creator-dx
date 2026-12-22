@@ -273,6 +273,7 @@ fn BiblePanel(project_id: String, refresh: Signal<u32>) -> Element {
     });
     let snapshot = bible.read().clone();
     let styles_snapshot = styles.read().clone();
+    let styles_loaded = matches!(&styles_snapshot, Some(Ok(_)));
     let style_list = match styles_snapshot {
         Some(Ok(list)) => list,
         _ => Vec::new(),
@@ -288,6 +289,9 @@ fn BiblePanel(project_id: String, refresh: Signal<u32>) -> Element {
             let pid_tone = project_id.clone();
             let pid_era = project_id.clone();
             let pid_palette = project_id.clone();
+            let current_style_id = project.style_preset_id.clone().unwrap_or_default();
+            let current_style_known = current_style_id.is_empty()
+                || style_list.iter().any(|style| style.id == current_style_id);
             rsx! {
                 div { class: "bible-grid",
                     Field { label: "Ton", html_for: "bible-tone",
@@ -345,24 +349,36 @@ fn BiblePanel(project_id: String, refresh: Signal<u32>) -> Element {
                         }
                     }
                     Field { label: "Style", html_for: "bible-style",
-                        select {
-                            id: "bible-style",
-                            class: "select",
-                            value: project.style_preset_id.clone().unwrap_or_default(),
-                            onchange: move |event| {
-                                let value = event.value();
-                                let pid = pid_style.clone();
-                                let mut refresh = refresh;
-                                spawn(async move {
-                                    match api_client::project_bible_update(pid, UpdateProjectBibleInput { style_preset_id: Some(value), ..Default::default() }).await {
-                                        Ok(_) => refresh.set(refresh() + 1),
-                                        Err(error) => notify(ui, ToastKind::Error, error.message),
-                                    }
-                                });
-                            },
-                            option { value: "", "Style par défaut" }
-                            for style in style_list.iter() {
-                                option { key: "{style.id}", value: "{style.id}", "{style.name}" }
+                        if styles_loaded {
+                            select {
+                                id: "bible-style",
+                                class: "select",
+                                value: "{current_style_id}",
+                                onchange: move |event| {
+                                    let value = event.value();
+                                    let pid = pid_style.clone();
+                                    let mut refresh = refresh;
+                                    spawn(async move {
+                                        match api_client::project_bible_update(pid, UpdateProjectBibleInput { style_preset_id: Some(value), ..Default::default() }).await {
+                                            Ok(_) => refresh.set(refresh() + 1),
+                                            Err(error) => notify(ui, ToastKind::Error, error.message),
+                                        }
+                                    });
+                                },
+                                option { value: "", "Style par défaut" }
+                                if !current_style_known {
+                                    option { value: "{current_style_id}", "Style actuel ({current_style_id})" }
+                                }
+                                for style in style_list.iter() {
+                                    option { key: "{style.id}", value: "{style.id}", "{style.name}" }
+                                }
+                            }
+                        } else {
+                            select {
+                                id: "bible-style",
+                                class: "select",
+                                disabled: true,
+                                option { value: "{current_style_id}", "Chargement des styles…" }
                             }
                         }
                     }

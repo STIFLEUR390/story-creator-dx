@@ -39,6 +39,7 @@ pub fn App() -> Element {
     });
 
     let prefs = use_resource(|| async { load_prefs().await });
+    let mut hydrated = use_signal(|| false);
 
     use_effect(move || {
         #[cfg(not(feature = "server"))]
@@ -53,26 +54,20 @@ pub fn App() -> Element {
         let enabled = ui.animations_enabled();
         apply_motion(enabled);
     });
+    // Hydrate preferences exactly once from SQLite. This effect must not read
+    // the reactive UI signals it writes, otherwise each user change re-runs it
+    // with the stale initial snapshot and reverts the preference.
     use_effect(move || {
         let loaded = prefs.read().clone();
         if let Some(prefs) = loaded {
-            if ui.theme() != prefs.theme {
-                ui.theme.set(prefs.theme.clone());
-            }
-            if ui.lang() != prefs.lang {
-                ui.lang.set(prefs.lang.clone());
-            }
-            if ui.animations_enabled() != prefs.animations_enabled {
+            if !*hydrated.peek() {
+                ui.theme.set(prefs.theme);
+                ui.lang.set(prefs.lang);
                 ui.animations_enabled.set(prefs.animations_enabled);
-            }
-            if ui.notifications_enabled() != prefs.notifications_enabled {
                 ui.notifications_enabled.set(prefs.notifications_enabled);
-            }
-            if ui.current_project_id() != prefs.current_project_id {
-                ui.current_project_id.set(prefs.current_project_id.clone());
-            }
-            if ui.current_episode_id() != prefs.current_episode_id {
-                ui.current_episode_id.set(prefs.current_episode_id.clone());
+                ui.current_project_id.set(prefs.current_project_id);
+                ui.current_episode_id.set(prefs.current_episode_id);
+                hydrated.set(true);
             }
         }
     });

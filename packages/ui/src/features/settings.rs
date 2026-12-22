@@ -10,8 +10,7 @@ use api::models::{
 use crate::api_client;
 use crate::components::{Button, Chip, ConfirmDialog, Field, Icon, Modal, ProgressBar};
 use crate::state::{
-    notify, set_animations_enabled, set_lang, set_notifications_enabled, set_theme, AppUi,
-    ToastKind,
+    notify, set_animations_enabled, set_notifications_enabled, set_theme, AppUi, ToastKind,
 };
 use crate::utils::{apply_motion, apply_theme, format_bytes, truncate};
 
@@ -434,7 +433,7 @@ fn ProvidersTab(refresh: Signal<u32>) -> Element {
                                 let input = CreateProviderInput {
                                     id: None,
                                     name: "Nouveau fournisseur".to_string(),
-                                    base_url: "https://api.exemple.local/v1".to_string(),
+                                    base_url: "https://api.openai.com/v1".to_string(),
                                     kind: Some("openai-compatible".to_string()),
                                     models: Some(ProviderModels {
                                         text: vec!["auto".to_string()],
@@ -916,21 +915,22 @@ fn PlatformsTab(refresh: Signal<u32>) -> Element {
 fn PreferencesTab() -> Element {
     let ui = use_context::<AppUi>();
     let theme = ui.theme();
-    let lang = ui.lang();
     let animations_enabled = ui.animations_enabled();
     let notifications_enabled = ui.notifications_enabled();
     rsx! {
         div { class: "animate-in",
             h2 { "Préférences" }
             div { class: "pref-grid",
-                Field { label: "Langue de l’interface", html_for: "pref-lang",
+                Field {
+                    label: "Langue de l’interface",
+                    html_for: "pref-lang",
+                    hint: Some("Interface disponible en français uniquement (traduction anglaise prévue en DX-9).".to_string()),
                     select {
                         id: "pref-lang",
                         class: "select",
-                        value: "{lang}",
-                        onchange: move |event| set_lang(ui, event.value()),
-                        option { value: "fr", "Français" }
-                        option { value: "en", "English" }
+                        disabled: true,
+                        aria_disabled: "true",
+                        option { value: "fr", "Français (traduction EN à venir)" }
                     }
                 }
                 Field { label: "Thème", html_for: "pref-theme",

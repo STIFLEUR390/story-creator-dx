@@ -20,7 +20,7 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 - Les appels front → backend passent par `packages/ui/src/api_client/` → server functions `packages/api`.
 - Les APIs natives desktop restent dans `packages/desktop`, jamais dans `ui`/`api` partagés.
 - Le backend est validé aux frontières (voir `docs/SECURITY_AUDIT.md`).
-- Préférences UI via les clés `settings` `ui_theme`, `ui_lang`, `ui_animations_enabled`, `ui_notifications_enabled`, `ui_current_project_id`, `ui_current_episode_id`.
+- Préférences UI via les clés `settings` `ui_theme`, `ui_animations_enabled`, `ui_notifications_enabled`, `ui_current_project_id`, `ui_current_episode_id`.
 - Le DebugPanel n'existe qu'en `debug_assertions` (raccourci Ctrl/⌘+D) et redacte `apiKey/password/secret/token/authorization`. Les actions d'import/upload média/web attendent DX-8 ; les dialogues/notifications natifs attendent DX-7.
 
 ## État
