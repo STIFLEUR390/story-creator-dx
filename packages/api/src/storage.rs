@@ -1009,6 +1009,7 @@ pub fn create_project(
     )?;
 
     ensure_project_tree(paths, &project.id)?;
+    crate::pronunciation::seed_default_rules(connection, &project.id)?;
     write_manifest(connection, paths, &project)?;
     Ok(project)
 }

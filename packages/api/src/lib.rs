@@ -18,11 +18,21 @@ mod jobs;
 #[cfg(feature = "server")]
 mod kokoro;
 #[cfg(feature = "server")]
+mod library;
+#[cfg(feature = "server")]
+mod local_tts;
+#[cfg(feature = "server")]
 mod presets;
+#[cfg(feature = "server")]
+mod production;
 #[cfg(feature = "server")]
 mod prompts;
 #[cfg(feature = "server")]
+mod pronunciation;
+#[cfg(feature = "server")]
 mod providers;
+#[cfg(feature = "server")]
+mod review;
 #[cfg(feature = "server")]
 mod script;
 #[cfg(feature = "server")]
@@ -32,6 +42,8 @@ mod security;
 #[cfg(feature = "server")]
 mod seed;
 #[cfg(feature = "server")]
+mod soundtrack;
+#[cfg(feature = "server")]
 mod state;
 #[cfg(feature = "server")]
 mod storage;
@@ -39,6 +51,8 @@ mod storage;
 mod storyboard;
 #[cfg(feature = "server")]
 mod tts;
+#[cfg(feature = "server")]
+mod voice;
 
 mod api;
 pub use api::*;

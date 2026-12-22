@@ -360,6 +360,43 @@ pub fn tool_path(connection: &Connection, kind: BinaryKind) -> ApiResult<PathBuf
     .map_err(|error| ApiError::new("BINARY_UNAVAILABLE", format!("{}: {error}", kind.as_str())))
 }
 
+pub fn probe_image_dimensions(connection: &Connection, path: &Path) -> ApiResult<(i64, i64)> {
+    let probe = tool_path(connection, BinaryKind::Ffprobe)?;
+    let output = Command::new(probe)
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height",
+            "-of",
+            "csv=p=0:s=x",
+        ])
+        .arg(path)
+        .output()
+        .map_err(|error| ApiError::new("FFPROBE_ERROR", format!("ffprobe: {error}")))?;
+    if !output.status.success() {
+        return Err(ApiError::new(
+            "FFPROBE_ERROR",
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+    let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let (width, height) = raw
+        .split_once('x')
+        .ok_or_else(|| ApiError::new("FFPROBE_ERROR", format!("Dimensions illisibles: '{raw}'")))?;
+    let width: i64 = width
+        .trim()
+        .parse()
+        .map_err(|_| ApiError::new("FFPROBE_ERROR", format!("Largeur illisible: '{raw}'")))?;
+    let height: i64 = height
+        .trim()
+        .parse()
+        .map_err(|_| ApiError::new("FFPROBE_ERROR", format!("Hauteur illisible: '{raw}'")))?;
+    Ok((width, height))
+}
+
 pub fn ensure_png_file(
     connection: &Connection,
     source: &Path,

@@ -12,12 +12,12 @@ Dans **Studio**, ouvrir un projet et un épisode, puis la carte **Lexique de pro
 
 | Mode | Usage | Exemple | Moteurs |
 | --- | --- | --- | --- |
-| **Réécriture** (`orthographic`) | Remplacer le mot par son orthographe phonétique | `Makeda` → `Makéda` ; `Arwe` → `Arwé` ; `fils` → `fisse` | Tous (Kokoro local et TTS cloud), prévu en DX-4 |
+| **Réécriture** (`orthographic`) | Remplacer le mot par son orthographe phonétique | `Makeda` → `Makéda` ; `Arwe` → `Arwé` ; `fils` → `fisse` | Kokoro local et TTS cloud |
 | **Phonèmes IPA** (`ipa`) | Injecter la prononciation entre doubles crochets `[[...]]` | `Axoum` → `[[aksˈum]]` ; `Saba` → `[[sabˈa]]` | Non supporté par le moteur Kokoro intégré (le moteur reçoit le texte réécrit) |
 
 Les règles s'appliquent sur les **mots ou expressions entières**, sans tenir compte de la casse, en respectant la casse du mot d'origine dans la réécriture (`Makeda` → `Makéda`, `MAKEDA` → `MAKÉDA`).
 
-Règles pré-remplies à la création d'un projet (bouton **Noms du conte** pour les ré-ajouter) : `Makeda → Makéda`, `Arwe → Arwé` (orthographique), `Axoum`, `teff`, `Salomon`, `Saba` (IPA historiques, à adapter). Supprimez ou adaptez celles qui ne concernent pas votre récit.
+Règles pré-remplies à la création d'un projet (bouton **Noms du conte** pour les ré-ajouter) : `Makeda → Makéda`, `Arwe → Arwé`, `Axoum → Aksoum`, `teff → tèf` (réécritures orthographiques adaptées à Kokoro). Supprimez ou adaptez celles qui ne concernent pas votre récit.
 
 ## 3.3 Ajouter et gérer des règles
 
@@ -29,7 +29,7 @@ Règles pré-remplies à la création d'un projet (bouton **Noms du conte** pour
 ```json
 [
   { "source": "Makeda", "replacement": "Makéda", "mode": "orthographic" },
-  { "source": "Axoum", "replacement": "aksˈum", "mode": "ipa" }
+  { "source": "Axoum", "replacement": "Aksoum", "mode": "orthographic" }
 ]
 ```
 

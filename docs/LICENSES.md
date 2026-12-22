@@ -30,7 +30,7 @@ Story Creator DX est distribué sous licence **MIT** (voir [`LICENSE`](../LICENS
 
 ### Modèles et voix téléchargés à la demande
 
-| Modèle | Licence | Taille | URL / SHA-256 (voir `packages/api/src/kokoro.rs`) |
+| Modèle | Licence | Taille | URL / SHA-256 (voir `packages/api/src/kokoro.rs` et `packages/api/src/local_tts.rs`) |
 | --- | --- | --- | --- |
 | `kokoro-v1.0.onnx` (Kokoro-82M) | Apache-2.0 | 325 532 387 o | GitHub `thewh1teagle/kokoro-onnx` `model-files-v1.0`, SHA-256 `7d5df8ec…3636a6c5` |
 | `voices-v1.0.bin` (dont `ff_siwis`) | CC-BY 4.0 (voix SIWIS) | 28 214 398 o | GitHub `thewh1teagle/kokoro-onnx` `model-files-v1.0`, SHA-256 `bca610b8…9f29f1fbf7d` |

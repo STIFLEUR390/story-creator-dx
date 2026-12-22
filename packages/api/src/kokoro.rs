@@ -1,26 +1,25 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
 
 use kokoro_micro::TtsEngine;
-use reqwest::Client;
-use sha2::{Digest, Sha256};
 
 use crate::error::{ApiError, ApiResult};
 use crate::storage::StoragePaths;
 
 pub const DEFAULT_VOICE: &str = "ff_siwis";
-const MODEL_FILE_NAME: &str = "kokoro-v1.0.onnx";
-const VOICES_FILE_NAME: &str = "voices-v1.0.bin";
-const MODEL_URL: &str =
+pub(crate) const MODEL_FILE_NAME: &str = "kokoro-v1.0.onnx";
+pub(crate) const VOICES_FILE_NAME: &str = "voices-v1.0.bin";
+pub(crate) const MODEL_URL: &str =
     "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx";
-const VOICES_URL: &str =
+pub(crate) const VOICES_URL: &str =
     "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin";
-const MODEL_BYTES: u64 = 325_532_387;
-const VOICES_BYTES: u64 = 28_214_398;
-const MODEL_SHA256: &str = "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5";
-const VOICES_SHA256: &str = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d";
+pub(crate) const MODEL_BYTES: u64 = 325_532_387;
+pub(crate) const VOICES_BYTES: u64 = 28_214_398;
+pub(crate) const MODEL_SHA256: &str =
+    "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5";
+pub(crate) const VOICES_SHA256: &str =
+    "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d";
 
 type EngineCache = Mutex<HashMap<(PathBuf, PathBuf), Arc<TtsEngine>>>;
 static ENGINES: OnceLock<EngineCache> = OnceLock::new();
@@ -47,81 +46,17 @@ pub fn model_paths(paths: &StoragePaths) -> (PathBuf, PathBuf) {
     (model, voices)
 }
 
+/// Vrai lorsque les deux fichiers Kokoro par défaut ont la taille attendue.
+pub fn models_ready(paths: &StoragePaths) -> bool {
+    let (model, voices) = model_paths(paths);
+    std::fs::metadata(&model).map(|m| m.len()).unwrap_or(0) == MODEL_BYTES
+        && std::fs::metadata(&voices).map(|m| m.len()).unwrap_or(0) == VOICES_BYTES
+}
+
 fn non_empty_file(path: &Path) -> bool {
     std::fs::metadata(path)
         .map(|meta| meta.is_file() && meta.len() > 0)
         .unwrap_or(false)
-}
-
-fn download_client() -> ApiResult<Client> {
-    Client::builder()
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(1800))
-        .redirect(reqwest::redirect::Policy::limited(10))
-        .build()
-        .map_err(|error| ApiError::internal(format!("Client de téléchargement Kokoro: {error}")))
-}
-
-async fn download_file(
-    client: &Client,
-    url: &str,
-    destination: &Path,
-    expected_bytes: u64,
-    expected_sha256: &str,
-) -> ApiResult<()> {
-    if let Some(parent) = destination.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let part = destination.with_file_name(format!(
-        "{}.part",
-        destination
-            .file_name()
-            .map(|name| name.to_string_lossy().to_string())
-            .unwrap_or_else(|| "kokoro".to_string())
-    ));
-    let _ = std::fs::remove_file(&part);
-    let response = client.get(url).send().await.map_err(|error| {
-        ApiError::new("KOKORO_DOWNLOAD_ERROR", format!("Modèle Kokoro: {error}"))
-    })?;
-    if !response.status().is_success() {
-        return Err(ApiError::new(
-            "KOKORO_DOWNLOAD_ERROR",
-            format!(
-                "Téléchargement du modèle Kokoro: HTTP {}",
-                response.status()
-            ),
-        ));
-    }
-    let mut file = std::fs::File::create(&part)?;
-    let mut hasher = Sha256::new();
-    let mut total: u64 = 0;
-    let mut response = response;
-    while let Some(chunk) = response.chunk().await.map_err(|error| {
-        ApiError::new("KOKORO_DOWNLOAD_ERROR", format!("Modèle Kokoro: {error}"))
-    })? {
-        total = total.saturating_add(chunk.len() as u64);
-        if total > expected_bytes {
-            let _ = std::fs::remove_file(&part);
-            return Err(ApiError::new(
-                "KOKORO_DOWNLOAD_ERROR",
-                "Fichier Kokoro plus volumineux que prévu",
-            ));
-        }
-        hasher.update(&chunk);
-        use std::io::Write;
-        file.write_all(&chunk)?;
-    }
-    drop(file);
-    let digest = format!("{:x}", hasher.finalize());
-    if total != expected_bytes || digest != expected_sha256 {
-        let _ = std::fs::remove_file(&part);
-        return Err(ApiError::new(
-            "KOKORO_DOWNLOAD_ERROR",
-            "Empreinte ou taille du fichier Kokoro invalide",
-        ));
-    }
-    std::fs::rename(&part, destination)?;
-    Ok(())
 }
 
 /// Downloads the Kokoro model/voices on first use, verifying SHA-256 and
@@ -148,12 +83,31 @@ pub async fn ensure_models(paths: &StoragePaths) -> ApiResult<(PathBuf, PathBuf)
     if !needs_model && !needs_voices {
         return Ok((model, voices));
     }
-    let client = download_client()?;
+    let client = crate::local_tts::download_client()?;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
     if needs_model {
-        download_file(&client, MODEL_URL, &model, MODEL_BYTES, MODEL_SHA256).await?;
+        crate::local_tts::download_file(
+            &client,
+            MODEL_URL,
+            &model,
+            MODEL_SHA256,
+            MODEL_BYTES,
+            &cancel,
+            |_| {},
+        )
+        .await?;
     }
     if needs_voices {
-        download_file(&client, VOICES_URL, &voices, VOICES_BYTES, VOICES_SHA256).await?;
+        crate::local_tts::download_file(
+            &client,
+            VOICES_URL,
+            &voices,
+            VOICES_SHA256,
+            VOICES_BYTES,
+            &cancel,
+            |_| {},
+        )
+        .await?;
     }
     Ok((model, voices))
 }

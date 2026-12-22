@@ -211,4 +211,4 @@ Contraintes de validation côté backend (à écrire avec l'agent en DX-4) :
 - **Liaison en français** (catégories obligatoire/facultative/interdite) : https://fr.wikipedia.org/wiki/Liaison_en_français
 - **E caduc** (e muet, chute, contexte de registre) : https://fr.wikipedia.org/wiki/E_caduc
 - **Enchaînement consonantique** : https://fr.wikipedia.org/wiki/Enchaînement_(linguistique)
-- **Story Creator DX** : intégration Kokoro (`docs/TTS_OFFLINE.md`, `packages/api/src/kokoro.rs`), lexique de prononciation et orchestration voix à porter en DX-4.
+- **Story Creator DX** : intégration Kokoro (`docs/TTS_OFFLINE.md`, `packages/api/src/kokoro.rs`), lexique orthographique déterministe (`packages/api/src/pronunciation.rs`) et orchestration voix (`voice.rs`) portés en DX-4 ; l'agent LLM de réécriture phonétique décrit ici reste à configurer.

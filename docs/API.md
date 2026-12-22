@@ -33,19 +33,19 @@ Mapping HTTP : `VALIDATION_ERROR` → 400/422, `NOT_FOUND` → 404, `CONFLICT` �
 
 | Domaine | Préfixe / module | Statut portage |
 | --- | --- | --- |
-| projets / stockage | `projects_*`, `project_*` | à porter |
-| jobs | `jobs_*`, `job_*` | à porter |
-| réglages / binaires / dialogues | `settings_*`, `dialog_*`, `open_external_url` | à porter |
-| fournisseurs | `providers_*`, `provider_*` | à porter |
-| styles / prompts | `style_preset_*`, `location_*`, `prompt_build_image` | à porter |
-| médias (images, TTS, voix) | `media_*`, `voice_profile_*`, `tts_list_voices` | à porter |
-| bible / scénario / storyboard | `project_bible_*`, `character_*`, `script_*`, `episode_*`, `scene_*`, `line_*`, `storyboard_*` | à porter |
-| production média | `voice_*`, `media_*`, `storyboard_generate_episode_images`, `soundtrack_*`, `review_*` | à porter |
+| projets / stockage | `projects_*`, `project_*` | porté |
+| jobs | `jobs_*`, `job_*` | porté |
+| réglages / binaires / dialogues | `settings_*`, `dialog_*`, `open_external_url` | `settings_*` porté ; dialogues/desktop en DX-7 |
+| fournisseurs | `providers_*`, `provider_*` | porté |
+| styles / prompts | `style_preset_*`, `location_*`, `prompt_build_image` | porté |
+| médias (images, TTS, voix) | `media_*`, `voice_profile_*`, `tts_list_voices` | porté |
+| bible / scénario / storyboard | `project_bible_*`, `character_*`, `script_*`, `episode_*`, `scene_*`, `line_*`, `storyboard_*` | porté |
+| production média | `voice_*`, `media_*`, `storyboard_generate_episode_images`, `soundtrack_*`, `review_*` | porté |
 | sous-titres / animations / plateformes | `subtitle_*`, `subtitles_generate`, `animation_presets_list`, `platform_*`, `project_animation_*` | à porter |
 | rendu & QA | `render_*` | à porter |
 | publication manuelle | `publication_metadata_*`, `publication_metadata_generate` | à porter |
 | publication automatique | `social_accounts_*`, `publication_publish`, `publications_*` | à porter |
-| TTS local Kokoro / lexique | synthèse via `local-kokoro` (`media_synthesize_speech`), `local_tts_*` / `pronunciation_*` | Kokoro intégré ; catalogue/lexique à porter en DX-4 |
+| TTS local Kokoro / lexique | synthèse via `local-kokoro` (`media_synthesize_speech`), `local_tts_*` / `pronunciation_*` | porté |
 | authentification | `auth_*` | à porter |
 | système desktop | `notification_*`, `update_*` | à porter (desktop) |
 
@@ -290,7 +290,7 @@ Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>
 | Server function | Arguments | Retour |
 | --- | --- | --- |
 | `local_tts_list_voices` | — | `Vec<LocalTtsVoice>` (nom, langue, taille, licence, URL, SHA-256, `downloaded`) |
-| `local_tts_download_voice` | `voiceId` | `LocalTtsVoice` (progression lue par polling ou SSE `/api/local-tts/events` ; reprise après interruption) |
+| `local_tts_download_voice` | `voiceId` | `LocalTtsVoice` (téléchargement `.part` reprenable + SHA-256 ; annulation via `local_tts_cancel_download` ; flux de progression SSE à brancher en DX-8) |
 | `local_tts_cancel_download` | `voiceId` | `bool` |
 | `local_tts_delete_voice` | `voiceId` | `Vec<LocalTtsVoice>` |
 | `pronunciation_rules_list` | `projectId` | `Vec<PronunciationRule>` |
@@ -302,7 +302,7 @@ Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>
 | `pronunciation_lexicon_export` / `pronunciation_lexicon_export_file` | `projectId` / `projectId, destination` | JSON / chemin écrit |
 | `pronunciation_lexicon_import` | `projectId, json` | `Vec<PronunciationRule>` |
 
-Le provider intégré `local-kokoro` (priorité 0, `tts: true`, modèle `kokoro-82m`) utilise la voix française `ff_siwis` sans clé API via `media_synthesize_speech`/`voice_generate_episode` ; le modèle `kokoro-v1.0.onnx` (~325 Mo) et `voices-v1.0.bin` (~28 Mo) sont téléchargés au premier appel dans `models/kokoro/` (SHA-256 vérifié ; chemins surchargeables par `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH`). `voice_generate_episode` acceptera `lineIds` pour une régénération ciblée (DX-4). Le lexique sera inclus dans `manifest.json` et les exports/imports ZIP de projet.
+Le provider intégré `local-kokoro` (priorité 0, `tts: true`, modèle `kokoro-82m`) utilise la voix française `ff_siwis` sans clé API via `media_synthesize_speech`/`voice_generate_episode` ; le modèle `kokoro-v1.0.onnx` (~325 Mo) et `voices-v1.0.bin` (~28 Mo) sont téléchargés au premier appel dans `models/kokoro/` (SHA-256 vérifié ; chemins surchargeables par `STORY_CREATOR_KOKORO_MODEL_PATH` / `STORY_CREATOR_KOKORO_VOICES_PATH`). `voice_generate_episode` accepte `lineIds` pour une régénération ciblée (et `voice_regenerate_line` force une ligne). Le lexique est inclus dans `manifest.json` et les exports/imports ZIP de projet ; par défaut les règles orthographiques sont `Makeda→Makéda`, `Arwe→Arwé`, `Axoum→Aksoum`, `teff→tèf` (les règles `ipa` sont conservées mais ignorées par Kokoro).
 
 ## Publication réseaux sociaux
 
