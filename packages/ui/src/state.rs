@@ -71,7 +71,7 @@ pub struct LoadedPrefs {
 impl Default for LoadedPrefs {
     fn default() -> Self {
         Self {
-            theme: "dark".to_string(),
+            theme: "system".to_string(),
             lang: "fr".to_string(),
             animations_enabled: true,
             notifications_enabled: false,

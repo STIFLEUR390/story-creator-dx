@@ -29,7 +29,7 @@ pub enum Route {
 #[component]
 pub fn App() -> Element {
     let mut ui = use_context_provider(|| AppUi {
-        theme: Signal::new("dark".to_string()),
+        theme: Signal::new("system".to_string()),
         lang: Signal::new("fr".to_string()),
         animations_enabled: Signal::new(true),
         notifications_enabled: Signal::new(false),

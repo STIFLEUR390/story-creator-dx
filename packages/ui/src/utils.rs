@@ -368,16 +368,35 @@ pub async fn sleep_ms(ms: u64) {
 pub fn apply_theme(theme: &str) {
     #[cfg(not(feature = "server"))]
     {
-        let theme = serde_json::to_string(theme).unwrap_or_else(|_| "\"dark\"".to_string());
+        let theme = serde_json::to_string(theme).unwrap_or_else(|_| "\"system\"".to_string());
         document::eval(&format!(
             r#"
             (function() {{
                 const requested = {theme};
-                const resolved = requested === 'system'
-                    ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+                const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+                const resolve = () => requested === 'system'
+                    ? (media && media.matches ? 'light' : 'dark')
                     : requested;
-                document.documentElement.dataset.theme = resolved;
-                document.documentElement.style.colorScheme = resolved;
+                const apply = () => {{
+                    const resolved = resolve();
+                    document.documentElement.dataset.theme = resolved;
+                    document.documentElement.style.colorScheme = resolved;
+                }};
+                apply();
+                if (window.__storyThemeCleanup) window.__storyThemeCleanup();
+                if (requested === 'system' && media) {{
+                    const listener = () => apply();
+                    const add = media.addEventListener
+                        ? () => media.addEventListener('change', listener)
+                        : () => media.addListener(listener);
+                    const remove = media.removeEventListener
+                        ? () => media.removeEventListener('change', listener)
+                        : () => media.removeListener(listener);
+                    add();
+                    window.__storyThemeCleanup = remove;
+                }} else {{
+                    window.__storyThemeCleanup = null;
+                }}
             }})();
             "#
         ));
