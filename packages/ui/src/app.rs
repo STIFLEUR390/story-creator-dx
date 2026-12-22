@@ -74,6 +74,10 @@ pub fn App() -> Element {
 
     rsx! {
         document::Title { "Story Creator" }
+        // Apply the system theme before the stylesheet to avoid a dark flash.
+        document::Script {
+            "document.documentElement.dataset.theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';"
+        }
         document::Link { rel: "icon", href: FAVICON }
         document::Link { rel: "stylesheet", href: APP_CSS }
         Router::<Route> {}
