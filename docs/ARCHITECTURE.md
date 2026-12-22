@@ -58,7 +58,7 @@ Règle : aucun composant n'appelle une server function directement ; il passe pa
 | `library.rs` | Bibliothèque médias locale : import, favoris, aperçu, suppression sûre, remplacement d'image de plan/scène. |
 | `production.rs` | Génération d'images du storyboard par lots de 3, noms canoniques `<ep>-<NN>.png`, reprise des manquantes, timeout/retries. |
 | `kokoro.rs` | TTS local Kokoro-82M (`kokoro-micro` + ONNX Runtime) : modèle/voix téléchargés et vérifiés SHA-256 dans `models/kokoro/`, cache moteur, synthèse WAV 24 kHz sans clé API. |
-| `pronunciation.rs` | Lexique de prononciation par projet (règles orthographiques/IPA), détection de candidats, import/export JSON, application à la synthèse seule. |
+| `pronunciation.rs` | Lexique de prononciation par projet (réécritures orthographiques ; IPA non supporté par Kokoro), détection de candidats, import/export JSON, application à la synthèse seule. La réécriture française par LLM (nombres, sigles, homographes) suivra le contrat et les garde-fous de `docs/TTS_FR_PRONUNCIATION_AGENT.md` (DX-4). |
 | `soundtrack.rs` | Nappe synthétique ffmpeg (drone + bruit rose filtré), musique importée boucle/coupure, ducking, loudnorm deux passes -16 LUFS, aperçu/mix. |
 | `review.rs` | Planche contact ffmpeg par épisode (grille + mapping cellules) et statuts/marqueurs de revue visuelle. |
 | `platform.rs` | Presets plateformes (encodage, safe zones, métadonnées) et presets d'animation/project animation + overrides scène. |
