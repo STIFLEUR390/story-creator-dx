@@ -170,7 +170,12 @@ pub fn StudioPage() -> Element {
                                 option { value: "", "Aucun épisode" }
                             }
                             for (index, episode) in episodes.iter().enumerate() {
-                                option { key: "{episode.id}", value: "{episode.id}", "{index + 1}. {episode.title}" }
+                                option {
+                                    key: "{episode.id}",
+                                    value: "{episode.id}",
+                                    selected: active_episode_id.as_deref() == Some(episode.id.as_str()),
+                                    "{index + 1}. {episode.title}"
+                                }
                             }
                         }
                     }
@@ -183,7 +188,12 @@ pub fn StudioPage() -> Element {
                             value: "{effective_platform_id}",
                             onchange: move |event| platform_choice.set(event.value()),
                             for (id, name) in platform_list.iter() {
-                                option { key: "{id}", value: "{id}", "{name}" }
+                                option {
+                                    key: "{id}",
+                                    value: "{id}",
+                                    selected: id == &effective_platform_id,
+                                    "{name}"
+                                }
                             }
                         }
                     }
@@ -365,12 +375,17 @@ fn BiblePanel(project_id: String, refresh: Signal<u32>) -> Element {
                                         }
                                     });
                                 },
-                                option { value: "", "Style par défaut" }
+                                option { value: "", selected: current_style_id.is_empty(), "Style par défaut" }
                                 if !current_style_known {
-                                    option { value: "{current_style_id}", "Style actuel ({current_style_id})" }
+                                    option { value: "{current_style_id}", selected: true, "Style actuel ({current_style_id})" }
                                 }
                                 for style in style_list.iter() {
-                                    option { key: "{style.id}", value: "{style.id}", "{style.name}" }
+                                    option {
+                                        key: "{style.id}",
+                                        value: "{style.id}",
+                                        selected: style.id == current_style_id,
+                                        "{style.name}"
+                                    }
                                 }
                             }
                         } else {
@@ -1557,10 +1572,10 @@ fn AudioTab(project_id: String, episode_id: Option<String>, refresh: Signal<u32>
                     class: "select",
                     value: "{mode_for_select}",
                     onchange: move |event| save_soundtrack(ui, ep_mode.clone(), refresh, UpdateSoundtrackInput { mode: Some(event.value()), ..Default::default() }),
-                    option { value: "none", "Voix seule (sans musique)" }
-                    option { value: "synth", "Nappe synthétique" }
+                    option { value: "none", selected: mode_for_select == "none", "Voix seule (sans musique)" }
+                    option { value: "synth", selected: mode_for_select == "synth", "Nappe synthétique" }
                     if !asset_list.is_empty() {
-                        option { value: "music", "Musique importée" }
+                        option { value: "music", selected: mode_for_select == "music", "Musique importée" }
                     }
                 }
             }
@@ -1578,12 +1593,17 @@ fn AudioTab(project_id: String, episode_id: Option<String>, refresh: Signal<u32>
                                 ..Default::default()
                             });
                         },
-                        option { value: "", "Aucune piste" }
+                        option { value: "", selected: asset_for_select.is_empty(), "Aucune piste" }
                         for asset in asset_list.iter() {
                             {
                                 let label = asset.relative_path.rsplit('/').next().unwrap_or("audio").to_string();
                                 rsx! {
-                                    option { key: "{asset.id}", value: "{asset.id}", "{label}" }
+                                    option {
+                                        key: "{asset.id}",
+                                        value: "{asset.id}",
+                                        selected: asset.id == asset_for_select,
+                                        "{label}"
+                                    }
                                 }
                             }
                         }

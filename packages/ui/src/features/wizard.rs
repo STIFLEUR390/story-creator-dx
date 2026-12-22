@@ -486,7 +486,12 @@ pub fn WizardPage() -> Element {
                                             style_prompt.set(prompt);
                                         },
                                         for style in styles_list.iter() {
-                                            option { key: "{style.id}", value: "{style.id}", "{style.name}" }
+                                            option {
+                                                key: "{style.id}",
+                                                value: "{style.id}",
+                                                selected: style.id == effective_style_id,
+                                                "{style.name}"
+                                            }
                                         }
                                     }
                                 }
@@ -508,7 +513,12 @@ pub fn WizardPage() -> Element {
                                         value: "{effective_animation_id}",
                                         onchange: move |event| animation_id.set(event.value()),
                                         for preset in animations_list.iter() {
-                                            option { key: "{preset.id}", value: "{preset.id}", "{preset.name}" }
+                                            option {
+                                                key: "{preset.id}",
+                                                value: "{preset.id}",
+                                                selected: preset.id == effective_animation_id,
+                                                "{preset.name}"
+                                            }
                                         }
                                     }
                                     if let Some(preset) = animations_list.iter().find(|preset| preset.id == effective_animation_id) {
@@ -522,7 +532,12 @@ pub fn WizardPage() -> Element {
                                         value: "{effective_voice_id}",
                                         onchange: move |event| voice_id.set(event.value()),
                                         for profile in voices_list.iter() {
-                                            option { key: "{profile.id}", value: "{profile.id}", "{profile.name}" }
+                                            option {
+                                                key: "{profile.id}",
+                                                value: "{profile.id}",
+                                                selected: profile.id == effective_voice_id,
+                                                "{profile.name}"
+                                            }
                                         }
                                     }
                                     if let Some(profile) = voices_list.iter().find(|profile| profile.id == effective_voice_id) {

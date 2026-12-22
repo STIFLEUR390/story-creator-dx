@@ -193,11 +193,12 @@ pub fn StoryboardEditor(
                                                         }
                                                     });
                                                 },
-                                                option { value: "", "Conserver l'image actuelle" }
+                                                option { value: "", selected: current_asset.is_empty(), "Conserver l'image actuelle" }
                                                 for asset in library_images.iter() {
                                                     option {
                                                         key: "{asset.id}",
                                                         value: "{asset.id}",
+                                                        selected: asset.id == current_asset,
                                                         "{asset_label(asset)}"
                                                     }
                                                 }
