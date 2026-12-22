@@ -2,7 +2,7 @@
 
 Portage Dioxus 0.7.1 du projet Tauri `story-creator` : application **local-first** multi-plateformes (desktop + web, mobile en réserve), UI et backend en Rust. Base SQLite locale, médias en fichiers, aucune dépendance cloud pour fonctionner (hors appels explicites aux fournisseurs IA configurés par l'utilisateur).
 
-> **État du portage** : le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `web`, `desktop`, `mobile`, `api`). Les modules décrits ci-dessous reprennent le découpage validé du projet Tauri ; ils sont portés progressivement dans `packages/api` et `packages/ui`. Voir [ROADMAP.md](ROADMAP.md).
+> **État du portage** : le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `web`, `desktop`, `mobile`, `api`). Le backend (`packages/api`, DX-1→DX-5) et l'UI Dioxus (`packages/ui`, DX-6 : routes, composants, `api_client`, DebugPanel) sont portés ; les intégrations natives desktop et le durcissement web restent à porter. Voir [ROADMAP.md](ROADMAP.md).
 
 ## 1. Découpage en crates
 

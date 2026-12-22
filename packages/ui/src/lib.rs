@@ -1,10 +1,12 @@
-//! This crate contains all shared UI for the workspace.
+//! Shared UI for Story Creator DX (Dioxus 0.7 fullstack).
 
-mod hero;
-pub use hero::Hero;
+pub mod api_client;
+mod app;
+mod components;
+mod debug;
+mod features;
+pub mod redaction;
+mod state;
+pub mod utils;
 
-mod navbar;
-pub use navbar::Navbar;
-
-mod echo;
-pub use echo::Echo;
+pub use app::{App, Route};

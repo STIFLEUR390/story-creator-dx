@@ -1,6 +1,6 @@
 # Contrat API — Story Creator DX (server functions Dioxus)
 
-Le front (`packages/ui`) n'appelle jamais les server functions directement : il passe par `packages/ui/src/api_client/` (un module typé par domaine). Les appels sont des fonctions Rust `async` exposées par `packages/api` via `#[post("/api/...")]` / `#[get]` / `#[server]` (Dioxus 0.7 fullstack). Côté serveur, Dioxus génère les routes HTTP Axum correspondantes ; côté client wasm/desktop, l'appel est sérialisé en HTTP vers le même endpoint.
+Le front (`packages/ui`) n'appelle jamais les server functions directement : il passe par `packages/ui/src/api_client/` (un module typé par domaine : `projects`, `script`, `providers`, `styles`, `media`, `jobs`, `local_tts`, `pronunciation`, `render`, `settings`). Les appels sont des fonctions Rust `async` exposées par `packages/api` via `#[post("/api/...")]` / `#[get]` / `#[server]` (Dioxus 0.7 fullstack). Côté serveur, Dioxus génère les routes HTTP Axum correspondantes ; côté client wasm/desktop, l'appel est sérialisé en HTTP vers le même endpoint.
 
 - Arguments et retours en `camelCase` (`serde(rename_all = "camelCase")`).
 - Aucune commande Tauri (`invoke`) ni événement natif : la progression des jobs et des téléchargements est lue par polling réactif (`use_resource`) via les server functions de lecture, ou poussée par un endpoint SSE Axum optionnel (`/api/jobs/events`, `/api/local-tts/events`).

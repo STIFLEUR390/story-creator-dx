@@ -380,8 +380,7 @@ pub fn kokoro_phoneme_plan(
         let Some(end) = after.find("]]") else {
             return Err(ApiError::validation("Marqueur IPA non fermé"));
         };
-        let phonemes =
-            normalize_ipa_for_kokoro(&after[..end]).map_err(|error| ApiError::validation(error))?;
+        let phonemes = normalize_ipa_for_kokoro(&after[..end]).map_err(ApiError::validation)?;
         pieces.push(phonemes);
         used_ipa = true;
         rest = &after[end + 2..];

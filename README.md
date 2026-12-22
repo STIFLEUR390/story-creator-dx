@@ -4,7 +4,7 @@ Application **local-first** pour transformer un conte ou un récit en épisodes 
 
 **Stack cible** : Dioxus 0.7.1 (fullstack Rust) · workspace desktop + web + mobile · SQLite · ffmpeg/ffprobe · Kokoro-82M (TTS local hors ligne intégré).
 
-> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le scaffold Dioxus 0.7.1 est en place (`packages/ui`, `packages/web`, `packages/desktop`, `packages/mobile`, `packages/api`) ; les fonctionnalités et la documentation décrivent la cible du portage. Le code de référence fonctionnel reste dans le dépôt Tauri tant que les crates n'ont pas été portées.
+> **État du portage** : ce dépôt est le portage Dioxus du projet Tauri [`STIFLEUR390/story-creator`](https://github.com/STIFLEUR390/story-creator) (Tauri 2 + Astro/React). Le backend (`packages/api`, DX-1→DX-5) et l'UI Dioxus partagée (`packages/ui`, DX-6 : `/`, `/wizard`, `/studio`, `/settings`, composants, `api_client`, DebugPanel dev) sont portés. Restent à porter : le desktop natif (DX-7), le durcissement web/Dokploy (DX-8), la CI/release (DX-9), la validation E2E (DX-10), l'authentification par défaut (DX-11), les défauts éditables (DX-12), le découpage multi-parties fiable (DX-13), les métadonnées de publication manuelle (DX-14) et la publication automatique (DX-15).
 
 Les projets, médias et réglages restent sur la machine (SQLite + fichiers dans le dossier de données applicatif). Aucune installation système de ffmpeg n’est nécessaire pour produire une vidéo dès que les sidecars sont embarqués.
 

@@ -6,7 +6,7 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 
 ## Structure
 
-- `packages/ui` : composants, pages et hooks Dioxus partagés (client).
+- `packages/ui` : UI Dioxus partagée — `app.rs` (App + Route), `api_client/*` (un module par domaine, aucun appel direct depuis les composants), `state.rs` (contexte `AppUi`, toasts, préférences persistées `ui_*`), `components/*` (AppShell, primitives, JobQueue, StoryboardEditor, VideoPreview916, QaPanel, Waveform, MediaThumb), `features/{dashboard,wizard,studio,settings}.rs`, `debug.rs` (DebugPanel dev uniquement), `assets/app.css` (tokens/composants).
 - `packages/api` : server functions Dioxus + logique serveur (SQLite, jobs, ffmpeg, providers) — cible du portage.
 - `packages/web` : entrée wasm + serveur Axum.
 - `packages/desktop` : entrée desktop Dioxus (WebView + serveur local, intégrations natives).
@@ -20,6 +20,8 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 - Les appels front → backend passent par `packages/ui/src/api_client/` → server functions `packages/api`.
 - Les APIs natives desktop restent dans `packages/desktop`, jamais dans `ui`/`api` partagés.
 - Le backend est validé aux frontières (voir `docs/SECURITY_AUDIT.md`).
+- Préférences UI via les clés `settings` `ui_theme`, `ui_lang`, `ui_animations_enabled`, `ui_notifications_enabled`, `ui_current_project_id`, `ui_current_episode_id`.
+- Le DebugPanel n'existe qu'en `debug_assertions` (raccourci Ctrl/⌘+D) et redacte `apiKey/password/secret/token/authorization`. Les actions d'import/upload média/web attendent DX-8 ; les dialogues/notifications natifs attendent DX-7.
 
 ## État
 
@@ -30,7 +32,8 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 - DX-4 production média porté dans `packages/api` : voix off ligne par ligne (cache/signature/`lineIds`/timings), Kokoro local (`models/kokoro/`, catalogue `local_tts_*` avec reprise/annulation/SHA-256), lexique de prononciation par projet (orthographique + IPA converti en phonèmes Kokoro pour la synthèse audio seule), bibliothèque médias, images storyboard par lots de 3, bande son (nappe/musique, ducking, loudnorm -16 LUFS), revue/planche contact ; 76 tests backend, 8 smoke ignorés.
 - DX-3 porté dans `packages/api` : bible projet (ton/époque/palette/style), personnages et lieux (CRUD + rafraîchissement prompts/manifeste + obsolescence images), découpage LLM JSON structuré et transactionnel, édition manuelle épisodes/scènes/lignes + réordonnancement + régénération ligne, storyboard `N=ceil(durée/3,6 s)` avec prompts/hash/focus ; 61 tests backend.
 - TTS local Kokoro-82M intégré dans `packages/api/src/kokoro.rs` (kokoro-micro/ONNX Runtime, voix `ff_siwis`, modèle/voix vérifiés SHA-256 dans `models/kokoro/`, provider `local-kokoro`) ; Piper retiré ; `vendor/ort-sys` patch TLS Rustls pour build sans OpenSSL. 55 tests backend, 7 smoke ignorés.
-- UI et fonctionnalités métier restantes encore dans le dépôt Tauri de référence (DX-3+).
+- DX-6 UI Dioxus portée (`packages/ui`, `App`/`Route`, pages `/`, `/wizard`, `/studio`, `/settings`, composants partagés, `api_client`, DebugPanel Ctrl+D en `debug_assertions` avec redaction, thème sombre/clair/système, responsive 360→1920, safe zones, `prefers-reduced-motion`, 5 tests UI ; total workspace 93 tests). Entrées `web`, `desktop`, `mobile` lancent `ui::App`.
+- Restent à porter : DX-7 desktop natif, DX-8 web/Dokploy + uploads/téléchargements, DX-9 CI/release/docs finales, DX-10 E2E, DX-11 auth par défaut, DX-12 défauts éditables partout, DX-13 découpage multi-parties fiable, DX-14 métadonnées manuelles, DX-15 publication automatique.
 - Documentation adaptée le 2026-12-21 ; filenames : `docs/API.md` remplace `docs/IPC.md`.
 
 ## Commandes utiles

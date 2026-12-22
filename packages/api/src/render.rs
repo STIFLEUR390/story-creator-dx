@@ -101,7 +101,7 @@ fn motion_filter(
         "pan_left" | "pan_right" | "parallax" => {
             let pan = match style {
                 "pan_right" => format!("min(iw-iw/zoom,(iw-iw/zoom)*on/{frames})"),
-                "parallax" => format!("max(0,min(iw-iw/zoom,(iw-iw/zoom)*(0.5+0.25*sin(on/30))))"),
+                "parallax" => "max(0,min(iw-iw/zoom,(iw-iw/zoom)*(0.5+0.25*sin(on/30))))".to_string(),
                 _ => format!("max(0,(iw-iw/zoom)*(1-on/{frames}))"),
             };
             format!(
@@ -305,6 +305,7 @@ fn write_metadata(
     Ok(relative_path)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_one(
     connection: &Connection,
     paths: &StoragePaths,

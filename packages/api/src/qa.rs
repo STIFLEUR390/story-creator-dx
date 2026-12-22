@@ -56,7 +56,7 @@ fn parse_duration_events(stderr: &str, keys: &[&str]) -> (usize, f64) {
             let Some((_, rest)) = line.split_once(key) else {
                 continue;
             };
-            let token = rest.trim().split_whitespace().next().unwrap_or("");
+            let token = rest.split_whitespace().next().unwrap_or("");
             if let Ok(value) = token.parse::<f64>() {
                 if value.is_finite() && value > 0.0 {
                     count += 1;

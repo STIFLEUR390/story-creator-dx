@@ -1,16 +1,22 @@
 # UI
 
-This crate contains all shared components for the workspace. This is a great place to place any UI you would like to use in multiple platforms like a common `Button` or `Navbar` component.
+Composants, pages et client API Dioxus 0.7 partagés par les entrées `web`, `desktop` et `mobile`.
 
 ```
 ui/
-├─ src/
-│  ├─ lib.rs # The entrypoint for the ui crate
-│  ├─ hero.rs # The Hero component that will be used in every platform
-│  ├─ echo.rs # The shared echo component that communicates with the server
-│  ├─ navbar.rs # The Navbar component that will be used in the layout of every platform's router
+├─ assets/
+│  ├─ app.css        # tokens du prototype (thèmes sombre/clair/système), composants, responsive, motion
+│  └─ favicon.ico
+└─ src/
+   ├─ lib.rs         # exports App, Route, api_client, redaction, utils
+   ├─ app.rs         # App + Route (/ , /wizard, /studio, /settings), hydratation des préférences
+   ├─ api_client/    # un module typé par domaine (aucun appel server function direct ailleurs)
+   ├─ components/    # AppShell, primitives UI et composants partagés (JobQueue, StoryboardEditor, …)
+   ├─ features/      # dashboard, wizard, studio, settings
+   ├─ state.rs       # contexte AppUi, toasts, préférences `ui_*` persistées via settings
+   ├─ debug.rs       # DebugPanel dev uniquement (Ctrl/⌘+D), redaction des secrets
+   ├─ redaction.rs   # redaction/masquage des champs sensibles (tests unitaires)
+   └─ utils.rs       # formatage, téléchargements, thème/motion, eval côté client
 ```
 
-## Dependencies
-
-Since this crate is shared between multiple platforms, it should not pull in any platform specific dependencies. For example, if you want to use the `web_sys` crate in the web build of your app, you should not add it to this crate. Instead, you should add platform specific dependencies to the [web](../web/Cargo.toml), [desktop](../desktop/Cargo.toml), or [mobile](../mobile/Cargo.toml) crates.
+Ce crate ne doit pas dépendre d'API natives d'une plateforme (les intégrations desktop vivent dans `packages/desktop`).
