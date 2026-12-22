@@ -31,7 +31,10 @@ async fn main() {
     use dioxus::prelude::{DioxusRouterExt, ServeConfig};
     use tower_http::set_header::SetResponseHeaderLayer;
 
-    const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; \
+    // `unsafe-inline` is required by the SSR hydration scripts Dioxus injects
+    // inline; `unsafe-eval` by the wasm interpreter. Everything else is
+    // same-origin only.
+    const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; \
         style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; \
         connect-src 'self'; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; \
         base-uri 'self'; form-action 'self'; frame-ancestors 'none'";

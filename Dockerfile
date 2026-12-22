@@ -10,7 +10,11 @@ RUN rustup target add wasm32-unknown-unknown \
 ENV PATH="/root/.cargo/bin:${PATH}"
 WORKDIR /app
 COPY . .
-RUN dx build --web --package web --release --force-sequential
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    dx build --web --package web --release --force-sequential \
+    && mkdir -p /app/dist \
+    && cp -r /app/target/dx/web/release/web /app/dist/web
 
 FROM debian:trixie-slim AS runtime
 RUN apt-get update \
@@ -18,7 +22,7 @@ RUN apt-get update \
         ffmpeg ca-certificates fontconfig fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=builder /app/target/dx/web/release/web/ ./
+COPY --from=builder /app/dist/web/ ./
 ENV IP=0.0.0.0 \
     PORT=8080 \
     STORY_CREATOR_DATA_DIR=/data
