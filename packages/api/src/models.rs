@@ -1105,6 +1105,22 @@ pub struct UpdateCheckResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct StagedUpload {
+    pub path: String,
+    pub name: String,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileTransfer {
+    pub file_name: String,
+    pub data_base64: String,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct LocalVoiceDownloadEvent {
     pub voice_id: String,
     pub file_name: String,

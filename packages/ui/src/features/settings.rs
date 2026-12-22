@@ -1340,6 +1340,11 @@ fn DiagnosticsTab() -> Element {
                                     }
                                 }
                                 Ok(None) => {}
+                                Err(error) if error.code == "DESKTOP_ONLY" => notify(
+                                    ui,
+                                    ToastKind::Info,
+                                    "En web, configurez ffmpeg/ffprobe sur le serveur (ou via les variables d'environnement).",
+                                ),
                                 Err(error) => notify(ui, ToastKind::Error, error.message),
                             }
                         });
@@ -1363,6 +1368,11 @@ fn DiagnosticsTab() -> Element {
                                     }
                                 }
                                 Ok(None) => {}
+                                Err(error) if error.code == "DESKTOP_ONLY" => notify(
+                                    ui,
+                                    ToastKind::Info,
+                                    "En web, configurez ffmpeg/ffprobe sur le serveur (ou via les variables d'environnement).",
+                                ),
                                 Err(error) => notify(ui, ToastKind::Error, error.message),
                             }
                         });

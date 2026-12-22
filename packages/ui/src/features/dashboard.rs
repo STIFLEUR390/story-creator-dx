@@ -5,7 +5,7 @@ use api::models::ProjectOverview;
 use crate::api_client;
 use crate::components::{Button, Card, Chip, ConfirmDialog, EmptyState, MediaThumb, ProgressBar};
 use crate::state::{notify, set_current_project, AppUi, ToastKind};
-use crate::utils::{download_text, format_date, slugify};
+use crate::utils::{download_base64, format_date, slugify, stage_browser_file};
 use crate::Route;
 
 fn status_tone(status_code: &str) -> &'static str {
@@ -16,6 +16,49 @@ fn status_tone(status_code: &str) -> &'static str {
         "storyboard_pending" => "accent",
         "script_pending" => "accent",
         _ => "neutral",
+    }
+}
+
+async fn import_project_zip(ui: AppUi, path: String, mut refresh: Signal<u32>) {
+    match api_client::project_import_zip(path).await {
+        Ok(project) => {
+            notify(
+                ui,
+                ToastKind::Success,
+                format!("Projet importé : {}", project.name),
+            );
+            refresh.set(refresh() + 1);
+        }
+        Err(error) => notify(ui, ToastKind::Error, error.message),
+    }
+}
+
+async fn export_project(ui: AppUi, id: String, name: String) {
+    let default_name = format!("{}.zip", slugify(&name));
+    match api_client::dialog_save_file("archive".to_string(), Some(default_name)).await {
+        Ok(Some(destination)) => match api_client::project_export_zip(id, destination).await {
+            Ok(path) => notify(
+                ui,
+                ToastKind::Success,
+                format!("Projet exporté (ZIP) : {path}"),
+            ),
+            Err(error) => notify(ui, ToastKind::Error, error.message),
+        },
+        Ok(None) => {}
+        Err(error) if error.code == "DESKTOP_ONLY" => {
+            match api_client::project_export_zip_transfer(id).await {
+                Ok(transfer) => {
+                    download_base64(
+                        &transfer.file_name,
+                        &transfer.data_base64,
+                        "application/zip",
+                    );
+                    notify(ui, ToastKind::Success, "Projet exporté (ZIP)");
+                }
+                Err(error) => notify(ui, ToastKind::Error, error.message),
+            }
+        }
+        Err(error) => notify(ui, ToastKind::Error, error.message),
     }
 }
 
@@ -182,17 +225,21 @@ pub fn DashboardPage() -> Element {
                     Button {
                         icon: Some("upload".to_string()),
                         onclick: move |_| {
-                            let mut refresh = refresh;
+                            let refresh = refresh;
                             spawn(async move {
                                 match api_client::dialog_pick_file("archive".to_string()).await {
-                                    Ok(Some(path)) => match api_client::project_import_zip(path).await {
-                                        Ok(project) => {
-                                            notify(ui, ToastKind::Success, format!("Projet importé : {}", project.name));
-                                            refresh.set(refresh() + 1);
-                                        }
-                                        Err(error) => notify(ui, ToastKind::Error, error.message),
-                                    },
+                                    Ok(Some(path)) => import_project_zip(ui, path, refresh).await,
                                     Ok(None) => {}
+                                    Err(error) if error.code == "DESKTOP_ONLY" => {
+                                        match stage_browser_file(".zip,application/zip").await {
+                                            Ok(Some(path)) => {
+                                                import_project_zip(ui, path.clone(), refresh).await;
+                                                crate::utils::discard_staged_file(path).await;
+                                            }
+                                            Ok(None) => {}
+                                            Err(message) => notify(ui, ToastKind::Error, message),
+                                        }
+                                    }
                                     Err(error) => notify(ui, ToastKind::Error, error.message),
                                 }
                             });
@@ -393,33 +440,12 @@ pub fn DashboardPage() -> Element {
                                                 variant: "ghost".to_string(),
                                                 icon: Some("download".to_string()),
                                                 aria_label: Some("Exporter le projet".to_string()),
-                                                title: "Exporter (ZIP en desktop, JSON en web)",
+                                                title: "Exporter le projet (ZIP)",
                                                 onclick: move |_| {
                                                     let id = export_id.clone();
                                                     let name = export_name.clone();
                                                     spawn(async move {
-                                                        let default_name = format!("{}.zip", slugify(&name));
-                                                        match api_client::dialog_save_file("archive".to_string(), Some(default_name)).await {
-                                                            Ok(Some(destination)) => {
-                                                                match api_client::project_export_zip(id, destination).await {
-                                                                    Ok(path) => notify(ui, ToastKind::Success, format!("Projet exporté (ZIP) : {path}")),
-                                                                    Err(error) => notify(ui, ToastKind::Error, error.message),
-                                                                }
-                                                            }
-                                                            Ok(None) => {}
-                                                            Err(error) if error.code == "DESKTOP_ONLY" => {
-                                                                match api_client::project_get(id).await {
-                                                                    Ok(project) => {
-                                                                        if let Ok(json) = serde_json::to_string_pretty(&project) {
-                                                                            download_text(&format!("{}.json", slugify(&project.name)), &json, "application/json");
-                                                                            notify(ui, ToastKind::Success, "Projet exporté (JSON)");
-                                                                        }
-                                                                    }
-                                                                    Err(error) => notify(ui, ToastKind::Error, error.message),
-                                                                }
-                                                            }
-                                                            Err(error) => notify(ui, ToastKind::Error, error.message),
-                                                        }
+                                                        export_project(ui, id, name).await;
                                                     });
                                                 },
                                             }

@@ -36,6 +36,7 @@ Portage Dioxus 0.7.1 du projet Tauri `STIFLEUR390/story-creator` (application lo
 - DX-7 desktop natif porté (`packages/desktop/src/native.rs`, bridge `DesktopOps`, `Dioxus.toml`, `scripts/fetch-ffmpeg.mjs`, mises à jour GitHub minisign, progression Kokoro réelle via `local_tts_download_status`). Vérifié : `dx build --desktop --package desktop`, `dx build --web --package web`, bundle `.deb` avec sidecars ffmpeg/ffprobe, démarrage du client desktop sous Xvfb + instance unique, progression/annulation Kokoro réelle dans Réglages → Voix via `agent-browser`.
 - Restent à porter : DX-8 web/Dokploy + uploads/téléchargements, DX-9 CI/release/docs finales, DX-10 E2E, DX-11 auth par défaut, DX-12 défauts éditables partout, DX-13 découpage multi-parties fiable, DX-14 métadonnées manuelles, DX-15 publication automatique.
 - Documentation adaptée le 2026-12-21 ; filenames : `docs/API.md` remplace `docs/IPC.md`.
+- DX-8 (web) : `packages/web/src/main.rs` sert l'app via Axum avec CSP/en-têtes de sécurité/limite de corps/rejet CSRF `Origin` ; imports navigateur via `upload_stage_file` + chemin temporaire (`cache/uploads/`, ≤ 64 Mo) et export ZIP via `project_export_zip_transfer`. `Dockerfile` multi-stage (`dx build --web --release`) + `docker-compose.yml` (volume `/data`, ffmpeg). Déploiement Dokploy : projet « Story Creator », app `story-creator-dx`, domaine `story-creator.applix.fr`.
 
 ## Commandes utiles
 

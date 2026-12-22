@@ -703,11 +703,18 @@ fn LibraryPanel(project_id: String, refresh: Signal<u32>) -> Element {
                         let pid = pid_for_import.clone();
                         let mut refresh = refresh;
                         spawn(async move {
-                            match api_client::dialog_pick_file("image".to_string()).await {
+                            let picked = match api_client::dialog_pick_file("image".to_string()).await {
+                                Ok(path) => Ok(path),
+                                Err(error) if error.code == "DESKTOP_ONLY" => {
+                                    crate::utils::stage_browser_file("image/*").await
+                                }
+                                Err(error) => Err(error.message),
+                            };
+                            match picked {
                                 Ok(Some(path)) => {
                                     let input = ImportMediaInput {
                                         project_id: pid,
-                                        source_path: path,
+                                        source_path: path.clone(),
                                         kind: Some("image".to_string()),
                                         episode_id: None,
                                     };
@@ -718,9 +725,12 @@ fn LibraryPanel(project_id: String, refresh: Signal<u32>) -> Element {
                                         }
                                         Err(error) => notify(ui, ToastKind::Error, error.message),
                                     }
+                                    if path.contains("/uploads/") {
+                                        crate::utils::discard_staged_file(path).await;
+                                    }
                                 }
                                 Ok(None) => {}
-                                Err(error) => notify(ui, ToastKind::Error, error.message),
+                                Err(message) => notify(ui, ToastKind::Error, message),
                             }
                         });
                     },
@@ -1772,18 +1782,28 @@ fn AudioTab(project_id: String, episode_id: Option<String>, refresh: Signal<u32>
                     let episode = ep_import.clone();
                     let mut refresh = refresh;
                     spawn(async move {
-                        match api_client::dialog_pick_file("audio".to_string()).await {
+                        let picked = match api_client::dialog_pick_file("audio".to_string()).await {
+                            Ok(path) => Ok(path),
+                            Err(error) if error.code == "DESKTOP_ONLY" => {
+                                crate::utils::stage_browser_file("audio/*").await
+                            }
+                            Err(error) => Err(error.message),
+                        };
+                        match picked {
                             Ok(Some(path)) => {
-                                match api_client::soundtrack_import_music(episode, path, Some(true)).await {
+                                match api_client::soundtrack_import_music(episode, path.clone(), Some(true)).await {
                                     Ok(_) => {
                                         notify(ui, ToastKind::Success, "Musique importée dans la bande son");
                                         refresh.set(refresh() + 1);
                                     }
                                     Err(error) => notify(ui, ToastKind::Error, error.message),
                                 }
+                                if path.contains("/uploads/") {
+                                    crate::utils::discard_staged_file(path).await;
+                                }
                             }
                             Ok(None) => {}
-                            Err(error) => notify(ui, ToastKind::Error, error.message),
+                            Err(message) => notify(ui, ToastKind::Error, message),
                         }
                     });
                 },
@@ -1792,7 +1812,7 @@ fn AudioTab(project_id: String, episode_id: Option<String>, refresh: Signal<u32>
             if let Some(url) = preview_url() {
                 audio { controls: true, src: "{url}", style: "width: 100%;" }
             }
-            p { class: "hint", "Upload navigateur disponible en DX-8 ; le dialogue natif desktop est actif." }
+            p { class: "hint", "Dialogue natif en desktop, sélection de fichier dans le navigateur en web." }
         }
     }
 }

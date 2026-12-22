@@ -51,6 +51,9 @@ dx serve --web --package web --port 8123
 node scripts/fetch-ffmpeg.mjs
 dx build --desktop --package desktop
 dx bundle --desktop --package desktop
+
+# Web en conteneur (Dockerfile multi-stage + stack web/Traefik)
+docker compose up --build
 ```
 
 - Logos/icônes repris du projet Tauri : `app-icon.png` (1024), `packages/web/assets/{logo.png,favicon.png,favicon.ico}`, `packages/ui/assets/logo.png`, `packages/desktop/assets/{icon.png,icon.ico}` et `packages/desktop/assets/icons/` (PNG/ICO/ICNS, y compris variantes Windows).
@@ -59,7 +62,8 @@ dx bundle --desktop --package desktop
 - Le port 8080 est occupé par un proxy sur cette machine : lancer le web sur `--port 8123` (ou autre) et tester avec `curl --noproxy '*'`.
 - Build desktop Linux : dépendances système installées (`pkg-config`, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libssl-dev`, `libxdo-dev`) ; `dx build --desktop --package desktop` construit aussi le serveur (`api/server`) dans un profil séparé.
 - Sidecars ffmpeg/ffprobe : `node scripts/fetch-ffmpeg.mjs` télécharge les binaires dans `packages/desktop/binaries/` (gitignoré) ; `Dioxus.toml` les déclare en `external_bin` et le bundle desktop les copie à côté de l'exécutable. ffmpeg/ffprobe restent requis pour le rendu. Kokoro est embarqué dans le binaire (ONNX Runtime) : aucun binaire TTS externe ; le modèle/les voix (~354 Mo) se téléchargent au premier usage avec progression réelle en octets (`local_tts_download_status`, annulation `local_tts_cancel_download`).
-- Aucun CI, tests métier ni workflow release dans ce dépôt pour l'instant ; ne pas se fier aux nombres de tests décrits dans la doc (ils viennent du projet Tauri).
+- CI/release GitHub Actions : `.github/workflows/ci.yml` (fmt, clippy `-D warnings`, tests workspace, `dx build --web`) et `.github/workflows/release-desktop.yml` (tag `v*` : sidecars ffmpeg, `dx bundle` Linux `deb` + `rpm`, release GitHub).
+- Web : `packages/web/src/main.rs` monte un Axum explicite (en-têtes de sécurité, limite de corps 96 Mo, rejet CSRF par `Origin`) ; `Dockerfile`/`docker-compose.yml` construisent l'image (ffmpeg inclus) avec volume `/data`. Les transferts navigateur (ZIP/média/musique, export ZIP) passent par `upload_stage_file`/`project_export_zip_transfer` (base64, ≤ 64 Mo).
 
 ## Kaneo (suivi projet)
 

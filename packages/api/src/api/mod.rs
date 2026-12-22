@@ -16,6 +16,7 @@ mod soundtrack;
 mod storyboard;
 mod styles;
 mod subtitles;
+mod transfer;
 mod voice;
 
 pub use bible::*;
@@ -36,4 +37,5 @@ pub use soundtrack::*;
 pub use storyboard::*;
 pub use styles::*;
 pub use subtitles::*;
+pub use transfer::*;
 pub use voice::*;

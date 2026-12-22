@@ -18,6 +18,7 @@ mod render;
 mod script;
 mod settings;
 mod styles;
+mod transfer;
 
 pub use desktop::*;
 pub use jobs::*;
@@ -30,6 +31,7 @@ pub use render::*;
 pub use script::*;
 pub use settings::*;
 pub use styles::*;
+pub use transfer::*;
 
 pub(crate) async fn tracked<T: Serialize>(
     name: &'static str,

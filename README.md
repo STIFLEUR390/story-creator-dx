@@ -72,7 +72,24 @@ cargo clippy --workspace --all-targets
 cargo test --workspace
 ```
 
-Build de distribution (desktop) : `dx bundle --desktop --package desktop` (desktop, web et mobile partagent les mêmes crates `ui`/`api`).
+Build de distribution (desktop) : `dx bundle --desktop --package desktop --package-types deb --package-types rpm` (desktop, web et mobile partagent les mêmes crates `ui`/`api`).
+
+### Déploiement web (Docker / Dokploy)
+
+Le build web (wasm + serveur Axum) est empaqueté dans un conteneur multi-stage :
+
+```bash
+docker compose up --build          # http://localhost:8080
+# ou
+docker build -t story-creator-web .
+docker run -p 8080:8080 -v story-creator-data:/data story-creator-web
+```
+
+- Variables : `IP` (défaut `0.0.0.0` dans l'image), `PORT` (8080), `STORY_CREATOR_DATA_DIR` (`/data`), et les clés API en variables d'environnement quand aucun keyring n'est disponible dans le conteneur (`STORY_CREATOR_API_KEY_*`).
+- Volume persistant `/data` : SQLite, projets, médias, modèles Kokoro et cache. Sauvegardez-le.
+- `ffmpeg`/`ffprobe` sont installés dans l'image ; Kokoro est embarqué dans le binaire.
+- Sécurité : CSP stricte, en-têtes `nosniff`/`DENY`/`Referrer-Policy`/HSTS/Permissions-Policy, rejet des POST d'origine croisée et plafond de corps de requête. L'authentification web et les sessions arrivent avec DX-11 : n'exposez pas l'instance publiquement sans protection supplémentaire (basic auth du reverse proxy, réseau privé).
+- Dokploy : créer une application (Dockerfile à la racine, contexte `.`), un domaine HTTPS, monter un volume sur `/data`, puis déployer.
 
 ## Découpage en parties multiples
 

@@ -1,0 +1,17 @@
+services:
+  story-creator:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      STORY_CREATOR_DATA_DIR: /data
+      # API keys fall back to environment variables when no OS keyring is
+      # available in the container (never committed):
+      # STORY_CREATOR_API_KEY_FREELLMAPI: ...
+      # STORY_CREATOR_API_KEY_OPENROUTER: ...
+    volumes:
+      - story-creator-data:/data
+    restart: unless-stopped
+
+volumes:
+  story-creator-data:

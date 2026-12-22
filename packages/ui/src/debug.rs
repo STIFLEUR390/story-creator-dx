@@ -201,7 +201,8 @@ pub use imp::{record_api, record_event, DebugPanel};
 
 #[cfg(not(debug_assertions))]
 pub fn DebugPanel() -> dioxus::prelude::Element {
-    dioxus::prelude::rsx! {}
+    use dioxus::prelude::*;
+    rsx! {}
 }
 
 #[cfg(not(debug_assertions))]

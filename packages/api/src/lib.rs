@@ -62,6 +62,8 @@ mod storyboard;
 #[cfg(feature = "server")]
 mod subtitles;
 #[cfg(feature = "server")]
+mod transfer;
+#[cfg(feature = "server")]
 mod tts;
 #[cfg(feature = "server")]
 mod voice;

@@ -120,6 +120,7 @@ async fn pick_text_file_browser() -> Option<String> {
                 const input = document.createElement('input');
                 input.type = 'file';
                 input.accept = '.txt,.md,.json,text/plain,text/markdown';
+                input.oncancel = () => dioxus.send(null);
                 input.onchange = async () => {
                     const file = input.files && input.files[0];
                     if (!file) { dioxus.send(null); return; }
@@ -258,6 +259,95 @@ pub async fn pick_image_data_url() -> Option<String> {
     #[cfg(feature = "server")]
     {
         None
+    }
+}
+
+/// Let the user pick a file in the browser and return its name and content
+/// encoded as base64 (web fallback when native dialogs are unavailable).
+pub async fn pick_file_base64(accept: &str) -> Option<(String, String)> {
+    #[cfg(not(feature = "server"))]
+    {
+        let accept = serde_json::to_string(accept).unwrap_or_else(|_| "\"\"".to_string());
+        let mut eval = document::eval(&format!(
+            r#"
+            (function() {{
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = {accept};
+                input.oncancel = () => dioxus.send(null);
+                input.onchange = () => {{
+                    const file = input.files && input.files[0];
+                    if (!file) {{ dioxus.send(null); return; }}
+                    const reader = new FileReader();
+                    reader.onload = () => {{
+                        const result = typeof reader.result === 'string' ? reader.result : '';
+                        const comma = result.indexOf(',');
+                        dioxus.send(comma >= 0 ? [file.name, result.slice(comma + 1)] : null);
+                    }};
+                    reader.onerror = () => dioxus.send(null);
+                    reader.readAsDataURL(file);
+                }};
+                input.click();
+            }})();
+            "#
+        ));
+        eval.recv::<Option<(String, String)>>().await.ok().flatten()
+    }
+    #[cfg(feature = "server")]
+    {
+        let _ = accept;
+        None
+    }
+}
+
+/// Browser fallback for native file dialogs: pick a file, send it to the
+/// backend staging directory and return the staged server path.
+pub async fn stage_browser_file(accept: &str) -> Result<Option<String>, String> {
+    let Some((name, data)) = pick_file_base64(accept).await else {
+        return Ok(None);
+    };
+    match crate::api_client::upload_stage_file(name, data).await {
+        Ok(upload) => Ok(Some(upload.path)),
+        Err(error) => Err(error.message),
+    }
+}
+
+/// Remove a staged upload once the import consumed it (best effort).
+pub async fn discard_staged_file(path: String) {
+    let _ = crate::api_client::upload_discard_file(path).await;
+}
+
+/// Download base64 bytes from the browser (web export fallback).
+pub fn download_base64(filename: &str, data_base64: &str, mime: &str) {
+    #[cfg(not(feature = "server"))]
+    {
+        let filename = serde_json::to_string(filename).unwrap_or_else(|_| "\"export\"".to_string());
+        let data = serde_json::to_string(data_base64).unwrap_or_else(|_| "\"\"".to_string());
+        let mime = serde_json::to_string(mime)
+            .unwrap_or_else(|_| "\"application/octet-stream\"".to_string());
+        let script = format!(
+            r#"
+            (function() {{
+                const binary = atob({data});
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const blob = new Blob([bytes], {{ type: {mime} }});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = {filename};
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1200);
+            }})();
+            "#
+        );
+        document::eval(&script);
+    }
+    #[cfg(feature = "server")]
+    {
+        let _ = (filename, data_base64, mime);
     }
 }
 

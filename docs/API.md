@@ -181,6 +181,20 @@ Suivi côté UI : polling des server functions précédentes (intervalle 1 s tan
 | `update_check` | — | `UpdateCheckResult` | Desktop : vérification manuelle uniquement. |
 | `update_install` | — | `()` | Desktop : télécharge, vérifie la signature, installe et redémarre. |
 
+Ces server functions desktop passent par le bridge `DesktopOps` enregistré par `packages/desktop` au démarrage. Sur le serveur web simple, le bridge est vide et elles renvoient `ApiError { code: "DESKTOP_ONLY" }` ; l'UI bascule alors sur les APIs du navigateur (champ de fichier, téléchargement, `window.open`, API Notification).
+
+## Transferts de fichiers (web)
+
+Utilisés par le repli navigateur quand les dialogues natifs sont indisponibles. Les fichiers temporaires vivent dans `<app_data>/cache/uploads/` et sont supprimés après l'import.
+
+| Server function | Arguments | Retour | Notes |
+| --- | --- | --- | --- |
+| `upload_stage_file` | `fileName, dataBase64` | `StagedUpload { path, name, bytes }` | Décode un fichier navigateur (≤ 64 Mo bruts), nom assaini, renvoie le chemin serveur temporaire. |
+| `upload_discard_file` | `path` | `bool` | Supprime un fichier temporaire ; tout chemin hors de `cache/uploads/` est refusé. |
+| `project_export_zip_transfer` | `id` | `FileTransfer { fileName, dataBase64, bytes }` | Zippe le projet (≤ 64 Mo) pour un téléchargement navigateur. |
+
+`project_import_zip`, `media_import_file` et `soundtrack_import_music` réutilisent le chemin temporaire. Les archives plus grosses (ou un export média complet) passent par l'application desktop : le base64 sur JSON garde tout le fichier en mémoire.
+
 ## Fournisseurs et clés API
 
 | Server function | Arguments | Retour |

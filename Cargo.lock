@@ -7593,7 +7593,10 @@ dependencies = [
 name = "web"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "dioxus",
+ "tokio",
+ "tower-http",
  "ui",
 ]
 
