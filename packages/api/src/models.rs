@@ -1105,6 +1105,16 @@ pub struct UpdateCheckResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct RenderOutputFile {
+    pub file_name: String,
+    pub relative_path: String,
+    pub kind: String,
+    pub platform_slug: Option<String>,
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct StagedUpload {
     pub path: String,
     pub name: String,

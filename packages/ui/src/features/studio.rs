@@ -19,7 +19,7 @@ use crate::features::common::{
     build_preview_plans, load_image_urls, resolve_episode_id, run_production,
 };
 use crate::state::{notify, set_current_episode, AppUi, ToastKind};
-use crate::utils::{download_text, format_date, format_duration};
+use crate::utils::{download_base64, download_text, format_bytes, format_date, format_duration};
 use crate::Route;
 
 #[component]
@@ -1901,6 +1901,16 @@ fn QaTab(episode_id: Option<String>, platform_id: String) -> Element {
     }
 }
 
+fn output_mime(file_name: &str) -> &'static str {
+    match file_name.rsplit_once('.').map(|(_, extension)| extension) {
+        Some("mp4") => "video/mp4",
+        Some("wav") => "audio/wav",
+        Some("ass") => "text/plain;charset=utf-8",
+        Some("json") => "application/json",
+        _ => "application/octet-stream",
+    }
+}
+
 #[component]
 fn RenderDialog(project_id: String, episode_id: Option<String>, platform_id: String) -> Element {
     let ui = use_context::<AppUi>();
@@ -1911,6 +1921,21 @@ fn RenderDialog(project_id: String, episode_id: Option<String>, platform_id: Str
     let qa_message = use_signal(|| None::<String>);
     let render_busy = use_signal(|| false);
     let mut tick = use_signal(|| 0u32);
+    let mut files_tick = use_signal(|| 0u32);
+
+    let episode_for_files = episode_id.clone();
+    let files = use_resource(move || {
+        let _ = files_tick();
+        let episode = episode_for_files.clone();
+        async move {
+            match episode {
+                Some(episode) => api_client::render_outputs_list(episode).await,
+                None => Ok(Vec::new()),
+            }
+        }
+    });
+    let files_snapshot = files.read().clone();
+    let episode_for_download = episode_id.clone().unwrap_or_default();
 
     let episode_for_data = episode_id.clone();
     let project_for_data = project_id.clone();
@@ -2043,6 +2068,66 @@ fn RenderDialog(project_id: String, episode_id: Option<String>, platform_id: Str
                     }
                 }
                 QaPanel { report: qa(), loading: qa_loading(), message: qa_message() }
+                div { class: "panel-flat",
+                    div { class: "mb-2 flex items-center justify-between gap-2",
+                        span { class: "section-title", "Fichiers générés" }
+                        Button {
+                            small: true,
+                            variant: "ghost".to_string(),
+                            icon: Some("refresh".to_string()),
+                            onclick: move |_| files_tick.set(files_tick() + 1),
+                            "Actualiser"
+                        }
+                    }
+                    match files_snapshot {
+                        None => rsx! { p { class: "muted text-sm", "Chargement des fichiers…" } },
+                        Some(Err(error)) => rsx! { p { class: "error-text", "{error.message}" } },
+                        Some(Ok(list)) if list.is_empty() => rsx! {
+                            p { class: "muted text-sm", "Aucun fichier rendu pour cet épisode. Lancez le rendu puis actualisez." }
+                        },
+                        Some(Ok(list)) => rsx! {
+                            div { class: "flex flex-col gap-2",
+                                for file in list.iter() {
+                                    {
+                                        let file_name = file.file_name.clone();
+                                        let mime = output_mime(&file.file_name);
+                                        let episode = episode_for_download.clone();
+                                        rsx! {
+                                            div { key: "{file.file_name}", class: "flex flex-wrap items-center gap-2 text-sm",
+                                                span { class: "font-semibold break-anywhere", "{file.file_name}" }
+                                                Chip { {file.kind.clone()} }
+                                                if let Some(slug) = file.platform_slug.clone() {
+                                                    Chip { {slug} }
+                                                }
+                                                span { class: "muted text-xs ml-auto", {format_bytes(file.bytes)} }
+                                                Button {
+                                                    small: true,
+                                                    variant: "ghost".to_string(),
+                                                    icon: Some("download".to_string()),
+                                                    disabled: episode.is_empty(),
+                                                    onclick: move |_| {
+                                                        let file_name = file_name.clone();
+                                                        let episode = episode.clone();
+                                                        spawn(async move {
+                                                            match api_client::render_output_transfer(episode, file_name).await {
+                                                                Ok(transfer) => {
+                                                                    download_base64(&transfer.file_name, &transfer.data_base64, mime);
+                                                                    notify(ui, ToastKind::Success, "Téléchargement préparé");
+                                                                }
+                                                                Err(error) => notify(ui, ToastKind::Error, error.message),
+                                                            }
+                                                        });
+                                                    },
+                                                    "Télécharger"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    }
+                }
                 JobQueue { project_id: Some(project_for_queue.clone()), compact: true }
             }
         }

@@ -141,6 +141,112 @@ pub fn export_project_zip_transfer(
     result
 }
 
+fn episode_out_context(
+    connection: &rusqlite::Connection,
+    episode_id: &str,
+) -> ApiResult<(String, i64)> {
+    crate::security::validate_id_component(episode_id)?;
+    connection
+        .query_row(
+            "SELECT project_id, number FROM episodes WHERE id = ?1",
+            rusqlite::params![episode_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(|_| ApiError::not_found(format!("Épisode '{episode_id}' introuvable")))
+}
+
+fn output_kind(file_name: &str) -> Option<&'static str> {
+    match file_name.rsplit_once('.').map(|(_, extension)| extension) {
+        Some("mp4") => Some("video"),
+        Some("ass") => Some("subtitles"),
+        Some("json") => Some("metadata"),
+        Some("wav") => Some("audio"),
+        _ => None,
+    }
+}
+
+fn output_platform(file_name: &str, prefix: &str, kind: &str) -> Option<String> {
+    let rest = file_name.strip_prefix(prefix)?;
+    match kind {
+        "video" | "subtitles" | "audio" => rest
+            .rsplit_once('.')
+            .map(|(slug, _)| slug.to_string())
+            .filter(|slug| slug != "mix"),
+        "metadata" => rest
+            .strip_suffix(".metadata.json")
+            .map(|slug| slug.to_string()),
+        _ => None,
+    }
+}
+
+/// List rendered files for an episode (`out/<NN>-*`).
+pub fn list_render_outputs(
+    connection: &rusqlite::Connection,
+    paths: &StoragePaths,
+    episode_id: &str,
+) -> ApiResult<Vec<crate::models::RenderOutputFile>> {
+    let (project_id, number) = episode_out_context(connection, episode_id)?;
+    let prefix = format!("{number:02}-");
+    let out_dir = paths.project_dir(&project_id).join("out");
+    let mut files = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&out_dir) {
+        for entry in entries.flatten() {
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            if !metadata.is_file() {
+                continue;
+            }
+            let file_name = entry.file_name().to_string_lossy().to_string();
+            let Some(kind) = output_kind(&file_name) else {
+                continue;
+            };
+            if !file_name.starts_with(&prefix) {
+                continue;
+            }
+            files.push(crate::models::RenderOutputFile {
+                platform_slug: output_platform(&file_name, &prefix, kind),
+                relative_path: format!("out/{file_name}"),
+                file_name,
+                kind: kind.to_string(),
+                bytes: metadata.len(),
+            });
+        }
+    }
+    files.sort_by(|left, right| left.file_name.cmp(&right.file_name));
+    Ok(files)
+}
+
+/// Read one rendered file as base64 for a browser download.
+pub fn transfer_render_output(
+    connection: &rusqlite::Connection,
+    paths: &StoragePaths,
+    episode_id: &str,
+    file_name: &str,
+) -> ApiResult<crate::models::FileTransfer> {
+    let (project_id, number) = episode_out_context(connection, episode_id)?;
+    let trimmed = file_name.trim();
+    if !trimmed.starts_with(&format!("{number:02}-"))
+        || !trimmed.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_')
+        })
+    {
+        return Err(ApiError::validation("Nom de fichier de rendu invalide"));
+    }
+    let path = crate::security::resolve_inside_project(
+        paths,
+        &project_id,
+        &format!("out/{trimmed}"),
+        &["out"],
+    )?;
+    let bytes = crate::security::read_file_limited(&path, MAX_TRANSFER_BYTES as u64)?;
+    Ok(crate::models::FileTransfer {
+        file_name: trimmed.to_string(),
+        data_base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+        bytes: bytes.len(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +267,25 @@ mod tests {
         let outside = dir.path().join("outside.txt");
         std::fs::write(&outside, b"x").unwrap();
         assert!(discard_upload(&paths, &outside.to_string_lossy()).is_err());
+    }
+
+    #[test]
+    fn classifies_render_outputs() {
+        assert_eq!(output_kind("01-tiktok.mp4"), Some("video"));
+        assert_eq!(output_kind("01-tiktok.ass"), Some("subtitles"));
+        assert_eq!(output_kind("01-tiktok.metadata.json"), Some("metadata"));
+        assert_eq!(output_kind("01-mix.wav"), Some("audio"));
+        assert_eq!(output_kind("01-tiktok.txt"), None);
+        assert_eq!(
+            output_platform("01-tiktok.mp4", "01-", "video"),
+            Some("tiktok".to_string())
+        );
+        assert_eq!(output_platform("01-mix.wav", "01-", "audio"), None);
+        assert_eq!(
+            output_platform("01-tiktok.metadata.json", "01-", "metadata"),
+            Some("tiktok".to_string())
+        );
+        assert_eq!(output_platform("02-tiktok.mp4", "01-", "video"), None);
     }
 
     #[test]

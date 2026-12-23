@@ -297,6 +297,8 @@ Les mutations de personnages/lieux/bible/style recalculent les `prompt_hash` des
 | `render_start` | `input: { episodeId, platformPresetIds?, includeSubtitles? }` | `Job` (kind `render`, suivi par polling/SSE) |
 | `render_preview` | `episodeId, platformPresetId` | `RenderPreview` (extrait 360p/15 s en data URL) |
 | `render_validate` | `episodeId, platformPresetId` | `RenderQaReport` |
+| `render_outputs_list` | `episodeId` | `Vec<RenderOutputFile>` (`fileName`, `relativePath`, `kind` video/subtitles/metadata/audio, `platformSlug?`, `bytes`) — fichiers `out/<NN>-*` de l'épisode |
+| `render_output_transfer` | `episodeId, fileName` | `FileTransfer` (base64, ≤ 64 Mo) pour télécharger un rendu depuis le navigateur ou la webview desktop |
 
 Le résultat du job `render` contient `RenderBatchResult` : `outputs` (`out/<ep>-<slug>.mp4`, metadata JSON, probe et QA), `errors` par plateforme.
 

@@ -1,7 +1,9 @@
 use dioxus::prelude::*;
 
 use crate::error::ApiResult;
-use crate::models::{Job, RenderInput, RenderPreview, RenderQaReport};
+use crate::models::{
+    FileTransfer, Job, RenderInput, RenderOutputFile, RenderPreview, RenderQaReport,
+};
 
 #[post("/api/render_start")]
 pub async fn render_start(input: RenderInput) -> ApiResult<Job> {
@@ -97,6 +99,43 @@ pub async fn render_validate(
     #[cfg(not(feature = "server"))]
     {
         let _ = (episode_id, platform_preset_id);
+        Err(crate::error::ApiError::internal(
+            "Server function called without the server feature",
+        ))
+    }
+}
+
+#[post("/api/render_outputs_list")]
+pub async fn render_outputs_list(episode_id: String) -> ApiResult<Vec<RenderOutputFile>> {
+    #[cfg(feature = "server")]
+    {
+        let state = crate::state::state()?;
+        let connection = state.lock_db()?;
+        crate::transfer::list_render_outputs(&connection, &state.paths, &episode_id)
+    }
+    #[cfg(not(feature = "server"))]
+    {
+        let _ = episode_id;
+        Err(crate::error::ApiError::internal(
+            "Server function called without the server feature",
+        ))
+    }
+}
+
+#[post("/api/render_output_transfer")]
+pub async fn render_output_transfer(
+    episode_id: String,
+    file_name: String,
+) -> ApiResult<FileTransfer> {
+    #[cfg(feature = "server")]
+    {
+        let state = crate::state::state()?;
+        let connection = state.lock_db()?;
+        crate::transfer::transfer_render_output(&connection, &state.paths, &episode_id, &file_name)
+    }
+    #[cfg(not(feature = "server"))]
+    {
+        let _ = (episode_id, file_name);
         Err(crate::error::ApiError::internal(
             "Server function called without the server feature",
         ))
