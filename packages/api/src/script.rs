@@ -13,6 +13,7 @@ use crate::models::{
     ScriptEpisode, ScriptLine, ScriptManifest, ScriptScene, ScriptSplitInput, UpdateEpisodeInput,
     UpdateLineInput, UpdateSceneInput,
 };
+use crate::platform;
 use crate::presets;
 use crate::providers;
 use crate::storage::{self, StoragePaths};
@@ -25,6 +26,94 @@ fn now() -> String {
 pub fn estimate_duration_ms(text: &str) -> i64 {
     let words = text.split_whitespace().count().max(1) as i64;
     (words * 600).max(600)
+}
+
+struct NormalizedLine {
+    text: String,
+    speaker_character_id: Option<String>,
+    duration_ms: i64,
+}
+
+struct NormalizedScene {
+    title: String,
+    description: String,
+    lines: Vec<NormalizedLine>,
+}
+
+struct NormalizedEpisode {
+    title: String,
+    summary: Option<String>,
+    scenes: Vec<NormalizedScene>,
+}
+
+fn scene_duration_ms(scene: &NormalizedScene) -> i64 {
+    scene.lines.iter().map(|line| line.duration_ms).sum()
+}
+
+/// Cut a scene longer than `max_ms` into consecutive scenes sharing its
+/// title and description.
+fn split_scene_at_max_duration(scene: NormalizedScene, max_ms: i64) -> Vec<NormalizedScene> {
+    if scene_duration_ms(&scene) <= max_ms {
+        return vec![scene];
+    }
+    let mut parts = Vec::new();
+    let mut lines: Vec<NormalizedLine> = Vec::new();
+    let mut total = 0i64;
+    for line in scene.lines {
+        if !lines.is_empty() && total + line.duration_ms > max_ms {
+            parts.push(NormalizedScene {
+                title: scene.title.clone(),
+                description: scene.description.clone(),
+                lines: std::mem::take(&mut lines),
+            });
+            total = 0;
+        }
+        total += line.duration_ms;
+        lines.push(line);
+    }
+    if !lines.is_empty() {
+        parts.push(NormalizedScene {
+            title: scene.title.clone(),
+            description: scene.description.clone(),
+            lines,
+        });
+    }
+    parts
+}
+
+/// Cut every episode into parts of at most `max_ms` at scene boundaries (or
+/// inside a scene when it alone is too long). Parts are numbered when an
+/// episode is cut. Short trailing parts are kept as-is.
+fn split_long_episodes(episodes: Vec<NormalizedEpisode>, max_ms: i64) -> Vec<NormalizedEpisode> {
+    let mut result = Vec::new();
+    for episode in episodes {
+        let mut groups: Vec<Vec<NormalizedScene>> = vec![Vec::new()];
+        let mut total = 0i64;
+        for scene in episode.scenes {
+            for part in split_scene_at_max_duration(scene, max_ms) {
+                let part_ms = scene_duration_ms(&part);
+                if !groups.last().unwrap().is_empty() && total + part_ms > max_ms {
+                    groups.push(Vec::new());
+                    total = 0;
+                }
+                total += part_ms;
+                groups.last_mut().unwrap().push(part);
+            }
+        }
+        let parts = groups.len();
+        for (index, scenes) in groups.into_iter().enumerate() {
+            result.push(NormalizedEpisode {
+                title: if parts == 1 {
+                    episode.title.clone()
+                } else {
+                    format!("{} (partie {})", episode.title, index + 1)
+                },
+                summary: episode.summary.clone(),
+                scenes,
+            });
+        }
+    }
+    result
 }
 
 fn validate_text(value: &str, label: &str, max: usize) -> ApiResult<String> {
@@ -477,11 +566,18 @@ pub async fn split_text(
     paths: &StoragePaths,
     input: ScriptSplitInput,
 ) -> ApiResult<ScriptManifest> {
-    let (project, style, bible_context, source_text) = {
+    let (project, style, bible_context, source_text, max_episode_ms) = {
         let connection = db
             .lock()
             .map_err(|_| ApiError::internal("Database lock poisoned"))?;
         let project = storage::get_project(&connection, &input.project_id)?;
+        // Platform limit (e.g. 90 s for the builtin 9:16 presets).
+        let max_episode_ms = project
+            .platform_preset_id
+            .as_deref()
+            .and_then(|id| platform::get_platform(&connection, id).ok())
+            .map(|preset| preset.max_duration_s * 1000)
+            .unwrap_or(90_000);
         let source_text = match input.text.as_deref() {
             Some(text) if !text.trim().is_empty() => text.trim().to_string(),
             _ => project
@@ -519,7 +615,7 @@ pub async fn split_text(
             characters: bible::list_characters(&connection, &input.project_id)?,
             locations: presets::list_locations(&connection, Some(&input.project_id))?,
         };
-        (project, style, bible_context, source_text)
+        (project, style, bible_context, source_text, max_episode_ms)
     };
 
     let words = source_text.split_whitespace().count();
@@ -567,22 +663,6 @@ pub async fn split_text(
         .lock()
         .map_err(|_| ApiError::internal("Database lock poisoned"))?;
     let timestamp = now();
-
-    struct NormalizedLine {
-        text: String,
-        speaker_character_id: Option<String>,
-        duration_ms: i64,
-    }
-    struct NormalizedScene {
-        title: String,
-        description: String,
-        lines: Vec<NormalizedLine>,
-    }
-    struct NormalizedEpisode {
-        title: String,
-        summary: Option<String>,
-        scenes: Vec<NormalizedScene>,
-    }
 
     let mut normalized_episodes = Vec::new();
     for episode in draft.episodes {
@@ -646,6 +726,8 @@ pub async fn split_text(
             scenes,
         });
     }
+
+    let normalized_episodes = split_long_episodes(normalized_episodes, max_episode_ms);
 
     let transaction = connection.transaction()?;
     transaction.execute(
@@ -1278,6 +1360,58 @@ mod tests {
     use std::thread;
     use std::time::Duration;
     use tempfile::tempdir;
+
+    fn normalized_line(duration_ms: i64) -> NormalizedLine {
+        NormalizedLine {
+            text: "ligne".into(),
+            speaker_character_id: None,
+            duration_ms,
+        }
+    }
+
+    fn normalized_scene(durations: &[i64]) -> NormalizedScene {
+        NormalizedScene {
+            title: "Scène".into(),
+            description: "Description".into(),
+            lines: durations.iter().map(|ms| normalized_line(*ms)).collect(),
+        }
+    }
+
+    #[test]
+    fn split_long_episodes_cuts_at_scene_boundaries() {
+        let episodes = vec![NormalizedEpisode {
+            title: "Conte".into(),
+            summary: Some("Résumé".into()),
+            scenes: vec![
+                normalized_scene(&[40_000]),
+                normalized_scene(&[40_000]),
+                normalized_scene(&[40_000]),
+            ],
+        }];
+        let split = split_long_episodes(episodes, 90_000);
+        assert_eq!(split.len(), 2);
+        assert_eq!(split[0].title, "Conte (partie 1)");
+        assert_eq!(split[1].title, "Conte (partie 2)");
+        assert_eq!(split[0].scenes.len(), 2);
+        assert_eq!(split[1].scenes.len(), 1);
+        assert!(split.iter().all(|episode| {
+            episode.scenes.iter().map(scene_duration_ms).sum::<i64>() <= 90_000
+        }));
+    }
+
+    #[test]
+    fn split_long_episodes_cuts_inside_an_oversized_scene() {
+        let episodes = vec![NormalizedEpisode {
+            title: "Conte".into(),
+            summary: None,
+            scenes: vec![normalized_scene(&[60_000, 20_000, 40_000])],
+        }];
+        let split = split_long_episodes(episodes, 90_000);
+        assert_eq!(split.len(), 2);
+        assert_eq!(split[0].scenes[0].lines.len(), 2);
+        assert_eq!(split[1].scenes[0].lines.len(), 1);
+        assert_eq!(split[0].scenes[0].title, "Scène");
+    }
 
     struct MockServer {
         base_url: String,
