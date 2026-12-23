@@ -101,10 +101,10 @@ fn validate_kind(value: Option<&str>) -> ApiResult<String> {
     let kind = value.unwrap_or("openai-compatible").trim().to_lowercase();
     if !matches!(
         kind.as_str(),
-        "openai-compatible" | "openrouter" | "local-kokoro"
+        "openai-compatible" | "openrouter" | "local-kokoro" | crate::onemin::KIND
     ) {
         return Err(ApiError::validation(
-            "Type de provider inconnu (attendu: openai-compatible, openrouter ou local-kokoro)",
+            "Type de provider inconnu (attendu: openai-compatible, openrouter, onemin-ai ou local-kokoro)",
         ));
     }
     Ok(kind)

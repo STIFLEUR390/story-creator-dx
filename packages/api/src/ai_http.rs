@@ -92,6 +92,55 @@ pub async fn send_json_with_retry(
     body: Option<&Value>,
     retry_base_delay_ms: u64,
 ) -> Result<Response, AiRequestError> {
+    send_json_with_retry_auth(
+        client,
+        provider_id,
+        method,
+        url,
+        api_key.map(KeyAuth::Bearer),
+        body,
+        retry_base_delay_ms,
+    )
+    .await
+}
+
+/// Some providers (1min.ai) authenticate their proprietary endpoints with an
+/// `API-KEY` header instead of `Authorization: Bearer`.
+pub async fn send_json_with_retry_api_key(
+    client: &Client,
+    provider_id: &str,
+    method: Method,
+    url: &str,
+    api_key: &str,
+    body: Option<&Value>,
+    retry_base_delay_ms: u64,
+) -> Result<Response, AiRequestError> {
+    send_json_with_retry_auth(
+        client,
+        provider_id,
+        method,
+        url,
+        Some(KeyAuth::ApiKey(api_key)),
+        body,
+        retry_base_delay_ms,
+    )
+    .await
+}
+
+enum KeyAuth<'a> {
+    Bearer(&'a str),
+    ApiKey(&'a str),
+}
+
+async fn send_json_with_retry_auth(
+    client: &Client,
+    provider_id: &str,
+    method: Method,
+    url: &str,
+    auth: Option<KeyAuth<'_>>,
+    body: Option<&Value>,
+    retry_base_delay_ms: u64,
+) -> Result<Response, AiRequestError> {
     let url = crate::security::validate_outbound_url(url, true)
         .map_err(|error| AiRequestError::new(provider_id, None, error.message))?;
     crate::security::validate_url_resolution(&url, true)
@@ -108,8 +157,10 @@ pub async fn send_json_with_retry(
         }
 
         let mut request = client.request(method.clone(), url.clone());
-        if let Some(key) = api_key {
-            request = request.bearer_auth(key);
+        match &auth {
+            Some(KeyAuth::Bearer(key)) => request = request.bearer_auth(*key),
+            Some(KeyAuth::ApiKey(key)) => request = request.header("API-KEY", *key),
+            None => {}
         }
         if let Some(body) = body {
             request = request.json(body);

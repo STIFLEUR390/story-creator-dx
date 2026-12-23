@@ -453,46 +453,83 @@ pub async fn synthesize_speech(
                 continue;
             }
         };
-        let url = join_url(&plan.provider.base_url, "audio/speech");
-        let body = build_request_body(
-            &plan.model,
-            &text,
-            plan.voice.as_deref(),
-            &plan.format,
-            speed,
-            Some(&instructions),
-        );
-        let response = match send_json_with_retry(
-            client,
-            &plan.provider.id,
-            reqwest::Method::POST,
-            &url,
-            Some(&api_key),
-            Some(&body),
-            retry_base_delay_ms,
-        )
-        .await
-        {
-            Ok(response) => response,
-            Err(error) => {
-                attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
-                last_error = Some(error.to_api_error());
-                continue;
+        let bytes = if plan.provider.kind == crate::onemin::KIND {
+            let body =
+                crate::onemin::tts_body(&plan.model, &text, plan.voice.as_deref(), &plan.format);
+            match crate::onemin::run_feature(
+                client,
+                &plan.provider.id,
+                &plan.provider.base_url,
+                &api_key,
+                body,
+                retry_base_delay_ms,
+            )
+            .await
+            {
+                Ok(record) => {
+                    let Some(url) = crate::onemin::temporary_url(&record) else {
+                        let message = "Réponse TTS 1min.ai sans fichier audio".to_string();
+                        attempt_errors.push(format!("{}: {message}", plan.provider.id));
+                        last_error = Some(ApiError::new("PROVIDER_EMPTY_RESPONSE", message));
+                        continue;
+                    };
+                    match crate::onemin::download_asset(client, &plan.provider.id, url).await {
+                        Ok(bytes) => bytes,
+                        Err(error) => {
+                            attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
+                            last_error = Some(error.to_api_error());
+                            continue;
+                        }
+                    }
+                }
+                Err(error) => {
+                    attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
+                    last_error = Some(error.to_api_error());
+                    continue;
+                }
             }
-        };
-        let bytes = match response.bytes().await {
-            Ok(bytes) if !bytes.is_empty() => bytes,
-            Ok(_) => {
-                let message = "Le provider a retourné un fichier audio vide".to_string();
-                attempt_errors.push(format!("{}: {message}", plan.provider.id));
-                last_error = Some(ApiError::new("PROVIDER_EMPTY_RESPONSE", message));
-                continue;
-            }
-            Err(error) => {
-                let message = format!("Lecture de la réponse audio impossible: {error}");
-                attempt_errors.push(format!("{}: {message}", plan.provider.id));
-                last_error = Some(ApiError::new("PROVIDER_NETWORK_ERROR", message));
-                continue;
+        } else {
+            let url = join_url(&plan.provider.base_url, "audio/speech");
+            let body = build_request_body(
+                &plan.model,
+                &text,
+                plan.voice.as_deref(),
+                &plan.format,
+                speed,
+                Some(&instructions),
+            );
+            let response = match send_json_with_retry(
+                client,
+                &plan.provider.id,
+                reqwest::Method::POST,
+                &url,
+                Some(&api_key),
+                Some(&body),
+                retry_base_delay_ms,
+            )
+            .await
+            {
+                Ok(response) => response,
+                Err(error) => {
+                    attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
+                    last_error = Some(error.to_api_error());
+                    continue;
+                }
+            };
+            match response.bytes().await {
+                Ok(bytes) if !bytes.is_empty() => bytes.to_vec(),
+                Ok(_) => {
+                    let message = "Le provider a retourné un fichier audio vide".to_string();
+                    attempt_errors.push(format!("{}: {message}", plan.provider.id));
+                    last_error = Some(ApiError::new("PROVIDER_EMPTY_RESPONSE", message));
+                    continue;
+                }
+                Err(error) => {
+                    let message = format!("Lecture de la réponse audio impossible: {error}");
+                    attempt_errors.push(format!("{}: {message}", plan.provider.id));
+                    last_error = Some(ApiError::new("PROVIDER_NETWORK_ERROR", message));
+                    continue;
+                }
             }
         };
         if bytes.len() > 100 * 1024 * 1024 {

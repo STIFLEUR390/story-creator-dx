@@ -181,6 +181,10 @@ enum ImagePayload {
 }
 
 fn extract_payload(payload: &Value) -> Result<ImagePayload, String> {
+    // 1min.ai: aiRecord with a signed temporaryUrl for the generated asset.
+    if let Some(url) = crate::onemin::temporary_url(payload) {
+        return Ok(ImagePayload::Url(url.to_string()));
+    }
     let mut items: Vec<&Value> = Vec::new();
     if let Some(data) = payload.get("data").and_then(Value::as_array) {
         items.extend(data.iter());
@@ -528,40 +532,61 @@ async fn generate_one_real(
                 continue;
             }
         };
-        let (path, body) = build_request(
-            plan,
-            &prompt,
-            &aspect_ratio,
-            &resolution,
-            &response_format,
-            &references,
-        );
-        let url = join_url(&plan.provider.base_url, path);
-        let response = match send_json_with_retry(
-            &client,
-            &plan.provider.id,
-            reqwest::Method::POST,
-            &url,
-            Some(&api_key),
-            Some(&body),
-            retry_base_delay_ms,
-        )
-        .await
-        {
-            Ok(response) => response,
-            Err(error) => {
-                attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
-                continue;
+        let payload: Value = if plan.provider.kind == crate::onemin::KIND {
+            let size = standard_size(aspect_ratio.as_str());
+            let body = crate::onemin::image_body(&plan.model, &prompt, size);
+            match crate::onemin::run_feature(
+                &client,
+                &plan.provider.id,
+                &plan.provider.base_url,
+                &api_key,
+                body,
+                retry_base_delay_ms,
+            )
+            .await
+            {
+                Ok(record) => record,
+                Err(error) => {
+                    attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
+                    continue;
+                }
             }
-        };
-        let payload: Value = match response.json().await {
-            Ok(value) => value,
-            Err(error) => {
-                attempt_errors.push(format!(
-                    "{}: réponse JSON invalide: {error}",
-                    plan.provider.id
-                ));
-                continue;
+        } else {
+            let (path, body) = build_request(
+                plan,
+                &prompt,
+                &aspect_ratio,
+                &resolution,
+                &response_format,
+                &references,
+            );
+            let url = join_url(&plan.provider.base_url, path);
+            let response = match send_json_with_retry(
+                &client,
+                &plan.provider.id,
+                reqwest::Method::POST,
+                &url,
+                Some(&api_key),
+                Some(&body),
+                retry_base_delay_ms,
+            )
+            .await
+            {
+                Ok(response) => response,
+                Err(error) => {
+                    attempt_errors.push(format!("{}: {}", plan.provider.id, error.message));
+                    continue;
+                }
+            };
+            match response.json().await {
+                Ok(value) => value,
+                Err(error) => {
+                    attempt_errors.push(format!(
+                        "{}: réponse JSON invalide: {error}",
+                        plan.provider.id
+                    ));
+                    continue;
+                }
             }
         };
         let image_payload = match extract_payload(&payload) {
