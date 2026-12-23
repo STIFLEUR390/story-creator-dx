@@ -9,6 +9,10 @@ fn main() {
 /// A state-changing request is accepted when the browser's `Origin` authority
 /// matches the request `Host`. Requests without `Origin` (curl, non-browser
 /// clients) are allowed; `Origin: null` is rejected.
+///
+/// `dx serve` proxies to the server and rewrites `Host` to the upstream
+/// address, so in debug builds a loopback origin is also accepted against a
+/// loopback host (any port).
 #[cfg(feature = "server")]
 fn origin_allowed(origin: Option<&str>, host: Option<&str>) -> bool {
     let Some(origin) = origin else {
@@ -17,10 +21,25 @@ fn origin_allowed(origin: Option<&str>, host: Option<&str>) -> bool {
     let Some(host) = host else {
         return false;
     };
-    origin
+    let authority = origin
         .split_once("://")
-        .map(|(_, authority)| authority.trim_end_matches('/') == host)
-        .unwrap_or(false)
+        .map(|(_, authority)| authority.trim_end_matches('/'));
+    authority == Some(host)
+        || (cfg!(debug_assertions)
+            && authority.is_some_and(is_loopback_authority)
+            && is_loopback_authority(host))
+}
+
+#[cfg(feature = "server")]
+fn is_loopback_authority(authority: &str) -> bool {
+    let host = authority
+        .rsplit_once(':')
+        .map(|(host, _port)| host)
+        .unwrap_or(authority);
+    matches!(
+        host.trim_start_matches('[').trim_end_matches(']'),
+        "127.0.0.1" | "localhost" | "::1"
+    )
 }
 
 #[cfg(feature = "server")]
@@ -140,5 +159,28 @@ mod tests {
         ));
         assert!(!origin_allowed(Some("null"), Some("story.example.com")));
         assert!(!origin_allowed(Some("https://story.example.com"), None));
+    }
+
+    #[test]
+    fn debug_only_accepts_loopback_origin_against_loopback_host() {
+        // dx serve rewrites Host to the upstream port.
+        assert_eq!(
+            origin_allowed(Some("http://127.0.0.1:8123"), Some("127.0.0.1:35127")),
+            cfg!(debug_assertions)
+        );
+        assert_eq!(
+            origin_allowed(Some("http://localhost:8123"), Some("127.0.0.1:35127")),
+            cfg!(debug_assertions)
+        );
+        // A non-loopback origin never matches a loopback host.
+        assert!(!origin_allowed(
+            Some("https://evil.example"),
+            Some("127.0.0.1:35127")
+        ));
+        // A loopback origin never matches a public host.
+        assert!(!origin_allowed(
+            Some("http://127.0.0.1:8123"),
+            Some("story.example.com")
+        ));
     }
 }
